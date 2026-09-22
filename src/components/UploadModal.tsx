@@ -1,13 +1,17 @@
 import React, { useState, useRef } from 'react';
-import { 
-  X, 
-  Upload, 
-  FileCode, 
-  CheckCircle2, 
-  AlertCircle 
+import {
+  X,
+  Upload,
+  FileCode,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
 } from 'lucide-react';
 import { sanitizeCards } from '../lib/database';
 import type { RunRecord, IntelligenceCard } from '../types/card';
+import { Card } from './ui/card';
+import { Button } from './ui/button';
+import { Badge } from './ui/badge';
 
 interface UploadModalProps {
   isOpen: boolean;
@@ -21,7 +25,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
   onUploadSuccess,
 }) => {
   const [runName, setRunName] = useState('');
-  const [notes] = useState('');
+  const [notes, setNotes] = useState('');
   const [jsonText, setJsonText] = useState('');
   const [fileName, setFileName] = useState('');
   const [isDragging, setIsDragging] = useState(false);
@@ -60,198 +64,242 @@ export const UploadModal: React.FC<UploadModalProps> = ({
     setIsDragging(false);
     const file = e.dataTransfer.files?.[0];
     if (file) {
-      processFile(file);
+      if (file.type === 'application/json' || file.name.endsWith('.json')) {
+        processFile(file);
+      } else {
+        setError('Please drop a valid .json file.');
+      }
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-
     if (!jsonText.trim()) {
-      setError('Please select a JSON file or paste the cards JSON.');
+      setError('Please provide JSON card data.');
       return;
     }
 
+    setIsProcessing(true);
+    setError(null);
+
     try {
-      setIsProcessing(true);
-      const parsed = JSON.parse(jsonText);
-      const rawCards = Array.isArray(parsed) ? parsed : (parsed.cards || parsed.items || [parsed]);
-      
-      if (!Array.isArray(rawCards) || rawCards.length === 0) {
-        throw new Error('JSON does not contain an array of cards.');
+      let rawData: unknown;
+      try {
+        rawData = JSON.parse(jsonText);
+      } catch {
+        throw new Error('Invalid JSON format. Please verify the syntax.');
       }
 
-      const cards: IntelligenceCard[] = sanitizeCards(rawCards);
+      let parsedCards: IntelligenceCard[] = [];
+      if (Array.isArray(rawData)) {
+        parsedCards = rawData;
+      } else if (rawData && typeof rawData === 'object' && 'cards' in rawData && Array.isArray((rawData as { cards: unknown[] }).cards)) {
+        parsedCards = (rawData as { cards: IntelligenceCard[] }).cards;
+      } else if (rawData && typeof rawData === 'object' && 'items' in rawData && Array.isArray((rawData as { items: unknown[] }).items)) {
+        parsedCards = (rawData as { items: IntelligenceCard[] }).items;
+      } else {
+        throw new Error('JSON must contain an array of cards or an object with a "cards" property.');
+      }
 
-      // Extract unique categories
+      if (parsedCards.length === 0) {
+        throw new Error('No intelligence cards found in the provided JSON.');
+      }
+
+      const sanitized = sanitizeCards(parsedCards);
       const categoriesSet = new Set<string>();
-      cards.forEach((c) => {
+      sanitized.forEach((c) => {
         if (c.category) categoriesSet.add(c.category);
       });
-      const categories = Array.from(categoriesSet);
 
       const newRun: RunRecord = {
         id: `run_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
         run_name: runName.trim() || `Run ${new Date().toLocaleDateString()}`,
         uploaded_at: new Date().toISOString(),
-        card_count: cards.length,
-        categories,
-        cards,
-        source_filename: fileName || 'manual_input.json',
+        card_count: sanitized.length,
+        categories: Array.from(categoriesSet),
+        cards: sanitized,
+        source_filename: fileName || undefined,
         notes: notes.trim() || undefined,
       };
 
       onUploadSuccess(newRun);
       onClose();
     } catch (err: unknown) {
-      setError(`Invalid JSON: ${err instanceof Error ? err.message : 'Syntax error'}`);
+      setError(err instanceof Error ? err.message : 'Failed to import cards.');
     } finally {
       setIsProcessing(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-      <div 
-        className="fixed inset-0 bg-slate-950/80 dark:bg-black/90 backdrop-blur-md"
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-hidden">
+      {/* Backdrop */}
+      <div
+        className="fixed inset-0 bg-background/80 backdrop-blur-md transition-opacity"
         onClick={onClose}
       />
 
-      <div className="relative z-10 w-full max-w-xl rounded-2xl bg-white dark:bg-[#121215] border border-slate-200 dark:border-zinc-800 shadow-2xl overflow-hidden my-auto text-left">
-        
-        {/* Modal Header */}
-        <div className="flex items-center justify-between p-5 border-b border-slate-200 dark:border-zinc-800">
+      {/* Modal Container */}
+      <Card className="relative z-10 w-full max-w-xl shadow-2xl border-border bg-card overflow-hidden my-auto text-left max-h-[90vh] flex flex-col">
+        {/* Header */}
+        <div className="flex items-center justify-between p-5 border-b border-border bg-muted/20 shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-slate-900 text-white dark:bg-white dark:text-zinc-950">
+            <div className="p-2 rounded-lg bg-primary text-primary-foreground">
               <Upload className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-bold text-slate-900 dark:text-zinc-100 text-base">
-                Record New Card Run
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-zinc-400">
-                Upload your pipeline's synthesized intelligence cards JSON
+              <h2 className="text-base font-semibold tracking-tight text-foreground">
+                Upload Intelligence Run
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Import JSON output cards from pipeline synthesis
               </p>
             </div>
           </div>
-          <button
+          <Button
+            variant="ghost"
+            size="icon"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-100"
+            className="h-8 w-8 rounded-full cursor-pointer"
+            aria-label="Close"
           >
             <X className="w-4 h-4" />
-          </button>
+          </Button>
         </div>
 
-        {/* Modal Form */}
-        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4">
+        {/* Form Body */}
+        <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto flex-1">
           {error && (
-            <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 flex items-center gap-2 text-xs text-red-600 dark:text-red-400">
-              <AlertCircle className="w-4 h-4 shrink-0" />
+            <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
           {/* Run Name */}
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-zinc-300 mb-1.5">
-              Run Identifier / Name
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-foreground">
+              Run Name / Descriptor
             </label>
             <input
               type="text"
-              placeholder="e.g. Iteration 4 - BGE Reranker Comparison"
               value={runName}
               onChange={(e) => setRunName(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg text-sm bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-zinc-100 focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+              placeholder="e.g., Weekend Box Office & Streaming Run"
+              className="w-full px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-ring"
             />
           </div>
 
           {/* Drag & Drop File Zone */}
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-zinc-300 mb-1.5">
-              Upload JSON Output
-            </label>
-            <div
-              onDragOver={(e) => {
-                e.preventDefault();
-                setIsDragging(true);
-              }}
-              onDragLeave={() => setIsDragging(false)}
-              onDrop={handleDrop}
-              onClick={() => fileInputRef.current?.click()}
-              className={`p-6 border-2 border-dashed rounded-xl flex flex-col items-center justify-center text-center cursor-pointer transition-colors ${
-                isDragging
-                  ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/20'
-                  : 'border-slate-200 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700 bg-slate-50/50 dark:bg-zinc-900/30'
-              }`}
-            >
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".json,application/json"
-                onChange={handleFileChange}
-                className="hidden"
-              />
-              <FileCode className="w-8 h-8 text-slate-400 dark:text-zinc-500 mb-2" />
-              {fileName ? (
-                <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Selected: {fileName}</span>
-                </div>
-              ) : (
-                <>
-                  <p className="text-xs font-medium text-slate-700 dark:text-zinc-300">
-                    Click to browse or drag and drop JSON file here
-                  </p>
-                  <p className="text-[11px] text-slate-400 dark:text-zinc-500 mt-1">
-                    Accepts dual_mode_intelligence_cards.json or card list outputs
-                  </p>
-                </>
-              )}
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={handleDrop}
+            onClick={() => fileInputRef.current?.click()}
+            className={`border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-colors ${
+              isDragging
+                ? 'border-primary bg-primary/5'
+                : 'border-muted hover:border-border bg-muted/10'
+            }`}
+          >
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileChange}
+              accept=".json,application/json"
+              className="hidden"
+            />
+            <div className="flex flex-col items-center justify-center space-y-2">
+              <div className="p-3 rounded-full bg-background border shadow-xs text-muted-foreground">
+                <FileCode className="w-6 h-6" />
+              </div>
+              <div className="text-xs text-muted-foreground">
+                <span className="font-semibold text-foreground">Click to upload</span> or drag and drop
+              </div>
+              <p className="text-[11px] text-muted-foreground/80">
+                JSON files (e.g. dual_mode_intelligence_cards.json)
+              </p>
             </div>
           </div>
 
-          {/* Raw JSON paste textarea optional */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-zinc-300">
-                Or Paste JSON Content Directly
+          {fileName && (
+            <div className="flex items-center justify-between p-2.5 rounded-lg border bg-muted/20 text-xs">
+              <div className="flex items-center gap-2 truncate">
+                <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                <span className="font-medium truncate text-foreground">{fileName}</span>
+              </div>
+              <Badge variant="secondary" className="font-mono text-[10px]">
+                Ready
+              </Badge>
+            </div>
+          )}
+
+          {/* Optional Notes */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-foreground">
+              Notes (Optional)
+            </label>
+            <input
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="e.g. Iteration with revised temperature 0.3"
+              className="w-full px-3 py-1.5 rounded-md border border-input bg-background text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-ring"
+            />
+          </div>
+
+          {/* JSON Textarea Fallback */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-medium text-foreground">
+                Or Paste JSON Direct
               </label>
               {jsonText && (
-                <span className="text-[10px] font-mono text-slate-400">
-                  {jsonText.length.toLocaleString()} chars
-                </span>
+                <button
+                  type="button"
+                  onClick={() => setJsonText('')}
+                  className="text-[11px] text-muted-foreground hover:text-foreground underline cursor-pointer"
+                >
+                  Clear
+                </button>
               )}
             </div>
             <textarea
               rows={4}
               value={jsonText}
               onChange={(e) => setJsonText(e.target.value)}
-              placeholder='[ { "story_id": "...", "canonical_headline": "...", "mode_1_quick_read": ... } ]'
-              className="w-full px-3 py-2 rounded-lg font-mono text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-zinc-100 focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+              placeholder='[ { "canonical_headline": "...", "mode_1_quick_read": { ... } } ]'
+              className="w-full font-mono text-xs p-2.5 rounded-md border border-input bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
             />
           </div>
 
-          {/* Modal Actions */}
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
-            <button
+          {/* Footer Actions */}
+          <div className="flex items-center justify-end gap-2.5 pt-2">
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
+              disabled={isProcessing}
+              className="cursor-pointer"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
-              disabled={isProcessing}
-              className="px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-sm transition-all disabled:opacity-50 cursor-pointer"
+              size="sm"
+              disabled={isProcessing || !jsonText.trim()}
+              className="cursor-pointer gap-1.5"
             >
-              {isProcessing ? 'Saving Run...' : 'Record Run'}
-            </button>
+              {isProcessing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>Import Run</span>
+            </Button>
           </div>
         </form>
-
-      </div>
+      </Card>
     </div>
   );
 };

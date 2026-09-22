@@ -1,4 +1,5 @@
 import React from 'react';
+import { Button } from './ui/button';
 
 interface CategoryFilterProps {
   categories: string[];
@@ -16,33 +17,32 @@ export const CategoryFilter: React.FC<CategoryFilterProps> = ({
   categoryCounts,
 }) => {
   return (
-    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-1 scrollbar-none no-scrollbar">
-      <button
+    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-0.5 no-scrollbar scroll-smooth">
+      <Button
+        variant={selectedCategory === null ? 'default' : 'outline'}
+        size="sm"
         onClick={() => onSelectCategory(null)}
-        className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
-          selectedCategory === null
-            ? 'bg-slate-900 text-white dark:bg-white dark:text-zinc-950 shadow-xs'
-            : 'bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-zinc-800/80 dark:hover:bg-zinc-700 dark:text-zinc-300'
-        }`}
+        className="h-8 text-xs font-medium shrink-0 cursor-pointer rounded-lg px-3"
       >
         All Categories ({totalCards})
-      </button>
+      </Button>
 
       {categories.map((cat) => {
         const count = categoryCounts[cat] || 0;
         const isActive = selectedCategory === cat;
         return (
-          <button
+          <Button
             key={cat}
+            variant={isActive ? 'default' : 'outline'}
+            size="sm"
             onClick={() => onSelectCategory(cat)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
-              isActive
-                ? 'bg-slate-900 text-white dark:bg-white dark:text-zinc-950 shadow-xs'
-                : 'bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-zinc-800/80 dark:hover:bg-zinc-700 dark:text-zinc-300'
-            }`}
+            className="h-8 text-xs font-medium shrink-0 cursor-pointer rounded-lg px-3"
           >
-            {cat} ({count})
-          </button>
+            <span>{cat}</span>
+            <span className={`ml-1 text-[11px] ${isActive ? 'opacity-80' : 'text-muted-foreground'}`}>
+              ({count})
+            </span>
+          </Button>
         );
       })}
     </div>

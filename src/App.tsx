@@ -10,7 +10,9 @@ import { useTheme } from './hooks/useTheme';
 import { fetchAllRuns, saveRun, deleteRun, sanitizeCards } from './lib/database';
 import type { RunRecord, IntelligenceCard } from './types/card';
 import { seedCards } from './data/seed_cards';
-import { Search } from 'lucide-react';
+import { Search, X, Sparkles, FilterX } from 'lucide-react';
+import { Card } from './components/ui/card';
+import { Button } from './components/ui/button';
 
 export default function App() {
   const { theme, toggleTheme } = useTheme();
@@ -99,7 +101,8 @@ export default function App() {
         const headline = (card.mode_1_quick_read?.headline || card.canonical_headline || '').toLowerCase();
         const category = (card.category || '').toLowerCase();
         const author = (card.lead_author || '').toLowerCase();
-        return headline.includes(query) || category.includes(query) || author.includes(query);
+        const takeaways = (card.mode_1_quick_read?.key_takeaways || []).join(' ').toLowerCase();
+        return headline.includes(query) || category.includes(query) || author.includes(query) || takeaways.includes(query);
       }
       return true;
     });
@@ -155,7 +158,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#0a0a0c] text-slate-900 dark:text-zinc-100 transition-colors flex flex-col font-sans">
+    <div className="min-h-screen bg-background text-foreground transition-colors flex flex-col font-sans selection:bg-primary/20">
       {/* Top Navbar */}
       <Navbar
         theme={theme}
@@ -166,7 +169,6 @@ export default function App() {
 
       {/* Main Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        
         {/* Run Selector */}
         {runs.length > 0 && (
           <RunSelector
@@ -180,11 +182,11 @@ export default function App() {
           />
         )}
 
-        {/* Filters and Search Row */}
+        {/* Toolbar: Category Filters and Search */}
         {activeRun && (
-          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 pt-2">
+          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 pt-1">
             {/* Category Filter pills */}
-            <div className="flex-1 overflow-x-auto">
+            <div className="flex-1 overflow-x-auto min-w-0">
               <CategoryFilter
                 categories={categoriesList}
                 selectedCategory={selectedCategory}
@@ -195,77 +197,134 @@ export default function App() {
             </div>
 
             {/* Search Input */}
-            <div className="relative w-full md:w-64 shrink-0">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500" />
+            <div className="relative w-full md:w-72 shrink-0">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input
                 type="text"
-                placeholder="Search cards..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-1.5 rounded-lg text-xs bg-white dark:bg-[#121215] border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-blue-500"
+                placeholder="Search headline, source, topics..."
+                className="w-full h-8 pl-9 pr-8 rounded-lg border border-input bg-background text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-ring transition-colors shadow-2xs"
               />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                  aria-label="Clear search"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           </div>
         )}
 
-        {/* Cards Grid */}
-        {isLoading ? (
-          <div className="py-20 flex flex-col items-center justify-center text-slate-400">
-            <div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mb-3" />
-            <p className="text-sm">Loading intelligence run...</p>
+        {/* Loading State */}
+        {isLoading && (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 animate-pulse">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <Card key={i} className="h-64 p-5 flex flex-col justify-between bg-muted/20">
+                <div className="space-y-3">
+                  <div className="h-4 bg-muted rounded w-1/3"></div>
+                  <div className="h-6 bg-muted rounded w-4/5"></div>
+                  <div className="h-3 bg-muted rounded w-full"></div>
+                  <div className="h-3 bg-muted rounded w-2/3"></div>
+                </div>
+                <div className="h-8 bg-muted rounded w-full"></div>
+              </Card>
+            ))}
           </div>
-        ) : filteredCards.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-            {filteredCards.map((card, idx) => (
+        )}
+
+        {/* Empty Search Results */}
+        {!isLoading && filteredCards.length === 0 && (
+          <Card className="p-12 text-center flex flex-col items-center justify-center space-y-3 border-dashed">
+            <div className="p-3 rounded-full bg-muted/50 text-muted-foreground">
+              <FilterX className="w-6 h-6" />
+            </div>
+            <h3 className="text-base font-semibold text-foreground">
+              No matching intelligence cards found
+            </h3>
+            <p className="text-xs text-muted-foreground max-w-sm">
+              No cards matched your filter criteria &quot;{searchQuery || selectedCategory}&quot;.
+            </p>
+            <div className="flex items-center gap-2 pt-2">
+              {searchQuery && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSearchQuery('')}
+                  className="text-xs cursor-pointer"
+                >
+                  Clear search
+                </Button>
+              )}
+              {selectedCategory && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSelectedCategory(null)}
+                  className="text-xs cursor-pointer"
+                >
+                  Show all categories
+                </Button>
+              )}
+            </div>
+          </Card>
+        )}
+
+        {/* Responsive Cards Grid */}
+        {!isLoading && filteredCards.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 sm:gap-6">
+            {filteredCards.map((card, index) => (
               <CardItem
-                key={card.story_id || idx}
+                key={card.story_id || index}
                 card={card}
-                index={idx}
+                index={index}
                 onOpenCard={handleOpenSpotlight}
                 onOpenDeepAnalysis={handleOpenDeepAnalysis}
               />
             ))}
           </div>
-        ) : (
-          <div className="py-16 text-center rounded-2xl border border-dashed border-slate-200 dark:border-zinc-800 p-8">
-            <p className="text-sm font-medium text-slate-500 dark:text-zinc-400">
-              No intelligence cards found matching your query.
-            </p>
-            {selectedCategory && (
-              <button
-                onClick={() => setSelectedCategory(null)}
-                className="mt-3 text-xs text-blue-600 dark:text-blue-400 hover:underline"
-              >
-                Clear category filter
-              </button>
-            )}
-          </div>
         )}
-
       </main>
 
-      {/* Centered Swipe Spotlight Modal */}
-      <CardSpotlight
-        cards={filteredCards}
-        currentIndex={spotlightIndex ?? 0}
-        isOpen={spotlightIndex !== null}
-        onClose={handleCloseSpotlight}
-        onNext={handleNextSpotlight}
-        onPrev={handlePrevSpotlight}
-        onOpenDeepAnalysis={(card) => {
-          setSpotlightIndex(null);
-          setDeepAnalysisCard(card);
-        }}
-      />
+      {/* Footer */}
+      <footer className="w-full border-t border-border mt-auto py-5 bg-background text-muted-foreground">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-3.5 h-3.5 text-primary" />
+            <span className="font-medium text-foreground">Evinous Dual-Mode Intelligence System</span>
+          </div>
+          <div>
+            <span>Synthesizing breaking cultural signals, trade reporting, and audience sentiment</span>
+          </div>
+        </div>
+      </footer>
 
-      {/* Deep Analysis Dossier Modal */}
+      {/* Spotlight Carousel Modal */}
+      {spotlightIndex !== null && (
+        <CardSpotlight
+          cards={filteredCards}
+          currentIndex={spotlightIndex}
+          isOpen={spotlightIndex !== null}
+          onClose={handleCloseSpotlight}
+          onNext={handleNextSpotlight}
+          onPrev={handlePrevSpotlight}
+          onOpenDeepAnalysis={(card) => {
+            setDeepAnalysisCard(card);
+          }}
+        />
+      )}
+
+      {/* Mode-2 Deep Analytical Dossier Modal */}
       <DeepAnalysisModal
         card={deepAnalysisCard}
-        isOpen={Boolean(deepAnalysisCard)}
+        isOpen={!!deepAnalysisCard}
         onClose={() => setDeepAnalysisCard(null)}
       />
 
-      {/* Record/Upload Run Modal */}
+      {/* Upload Run Modal */}
       <UploadModal
         isOpen={isUploadOpen}
         onClose={() => setIsUploadOpen(false)}
