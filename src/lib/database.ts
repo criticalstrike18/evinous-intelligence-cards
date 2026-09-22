@@ -2,11 +2,24 @@ import type { RunRecord, IntelligenceCard } from '../types/card';
 
 const STORAGE_KEY = 'evinous_intelligence_runs_v1';
 
+export function getCardCategory(card: Partial<IntelligenceCard>): string {
+  if (card.category && card.category.trim()) return card.category;
+  if (card.archetype && card.archetype.trim()) {
+    return card.archetype
+      .replace(/_/g, ' ')
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+  return 'General';
+}
+
 export function sanitizeCards(rawCards: readonly unknown[] | unknown[]): IntelligenceCard[] {
   return rawCards.map((item, idx) => {
     const card = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
     const archetype = (card.archetype as string) || (card.category as string) || 'general';
-    const category = archetype.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    const category = getCardCategory({
+      category: card.category as string,
+      archetype,
+    });
     
     return {
       story_id: (card.story_id as string) || `card-${Date.now()}-${idx}`,
@@ -38,7 +51,18 @@ export async function fetchAllRuns(): Promise<RunRecord[]> {
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data) && data.length > 0) {
-        return data as RunRecord[];
+        return data.map((run: RunRecord) => {
+          const sanitizedCards = sanitizeCards(run.cards || []);
+          const categoriesSet = new Set<string>();
+          sanitizedCards.forEach((c) => {
+            if (c.category) categoriesSet.add(c.category);
+          });
+          return {
+            ...run,
+            cards: sanitizedCards,
+            categories: Array.from(categoriesSet),
+          };
+        }) as RunRecord[];
       }
     }
   } catch {
@@ -51,7 +75,18 @@ export async function fetchAllRuns(): Promise<RunRecord[]> {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
+        return parsed.map((run: RunRecord) => {
+          const sanitizedCards = sanitizeCards(run.cards || []);
+          const categoriesSet = new Set<string>();
+          sanitizedCards.forEach((c) => {
+            if (c.category) categoriesSet.add(c.category);
+          });
+          return {
+            ...run,
+            cards: sanitizedCards,
+            categories: Array.from(categoriesSet),
+          };
+        }) as RunRecord[];
       }
     }
   } catch (err) {
@@ -84,60 +119,35 @@ export async function saveRun(run: RunRecord): Promise<void> {
       body: JSON.stringify(run),
     });
   } catch {
-    // Ingest API endpoint optional
+    // Silently continue if API is offline
   }
 }
 
 /**
- * Updates labels for a run dynamically in local storage and Cloudflare D1
+ * Updates labels on an existing run in local store and ingestion API
  */
 export async function updateRunLabels(runId: string, labels: string[]): Promise<void> {
-  // 1. Update local storage
+  // Update local storage
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed: RunRecord[] = JSON.parse(raw);
-      const updated = parsed.map((r) => (r.id === runId ? { ...r, labels } : r));
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    const runs = await fetchAllRuns();
+    const target = runs.find((r) => r.id === runId);
+    if (target) {
+      target.labels = labels;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(runs));
     }
   } catch (err) {
-    console.error('Failed to update run labels in local storage:', err);
+    console.error('Failed to update labels locally:', err);
   }
 
-  // 2. Update via PATCH endpoint
+  // Update backend via API
   const apiEndpoint = import.meta.env.VITE_RUNS_API_URL || '/api/runs';
   try {
-    await fetch(`${apiEndpoint}/${runId}`, {
+    await fetch(`${apiEndpoint}?id=${encodeURIComponent(runId)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ labels }),
     });
   } catch {
-    // Ignored in offline mode
-  }
-}
-
-/**
- * Deletes a run
- */
-export async function deleteRun(runId: string): Promise<void> {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        const updated = parsed.filter((r: RunRecord) => r.id !== runId);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-      }
-    }
-  } catch (err) {
-    console.error('Failed to delete run locally:', err);
-  }
-
-  const apiEndpoint = import.meta.env.VITE_RUNS_API_URL || '/api/runs';
-  try {
-    await fetch(`${apiEndpoint}/${runId}`, { method: 'DELETE' });
-  } catch {
-    // Ignored in offline mode
+    // API endpoint offline
   }
 }

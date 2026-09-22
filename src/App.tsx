@@ -7,7 +7,7 @@ import { CardSpotlight } from './components/CardSpotlight';
 import { DeepAnalysisModal } from './components/DeepAnalysisModal';
 import { UploadModal } from './components/UploadModal';
 import { useTheme } from './hooks/useTheme';
-import { fetchAllRuns, saveRun, updateRunLabels, sanitizeCards } from './lib/database';
+import { fetchAllRuns, saveRun, updateRunLabels, sanitizeCards, getCardCategory } from './lib/database';
 import type { RunRecord, IntelligenceCard } from './types/card';
 import { seedCards } from './data/seed_cards';
 import { Search, X, Sparkles, FilterX } from 'lucide-react';
@@ -72,12 +72,12 @@ export default function App() {
     return runs.find((r) => r.id === activeRunId) || runs[0] || null;
   }, [runs, activeRunId]);
 
-  // Category counts within active run
+  // Category counts within active run (using standardized getCardCategory)
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     if (!activeRun) return counts;
     activeRun.cards.forEach((c) => {
-      const cat = c.category || 'General';
+      const cat = getCardCategory(c);
       counts[cat] = (counts[cat] || 0) + 1;
     });
     return counts;
@@ -88,22 +88,45 @@ export default function App() {
     return Object.keys(categoryCounts).sort();
   }, [categoryCounts]);
 
-  // Filtered cards based on Category and Search Query
+  // Filtered cards based on Category and comprehensive Search Query
   const filteredCards = useMemo(() => {
     if (!activeRun) return [];
     return activeRun.cards.filter((card) => {
       // Category match
-      if (selectedCategory && card.category !== selectedCategory) {
+      if (selectedCategory && getCardCategory(card) !== selectedCategory) {
         return false;
       }
-      // Search match
+      // Comprehensive Search match
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
         const headline = (card.mode_1_quick_read?.headline || card.canonical_headline || '').toLowerCase();
-        const category = (card.category || '').toLowerCase();
+        const category = getCardCategory(card).toLowerCase();
+        const archetype = (card.archetype || '').replace(/_/g, ' ').toLowerCase();
         const author = (card.lead_author || '').toLowerCase();
         const takeaways = (card.mode_1_quick_read?.key_takeaways || []).join(' ').toLowerCase();
-        return headline.includes(query) || category.includes(query) || author.includes(query) || takeaways.includes(query);
+
+        // Deep dossier context
+        const dossier = card.mode_2_deep_analytical_dossier;
+        const deepTakeaways = (dossier?.key_takeaways || []).join(' ').toLowerCase();
+        const triad = [
+          ...(dossier?.perspective_triad?.trade_anchor || []),
+          ...(dossier?.perspective_triad?.expert_insider || []),
+          ...(dossier?.perspective_triad?.public_practitioner || []),
+        ].join(' ').toLowerCase();
+        const strategicContext = (dossier?.strategic_context || '').toLowerCase();
+        const downstreamImpact = (dossier?.downstream_impact || '').toLowerCase();
+
+        return (
+          headline.includes(query) ||
+          category.includes(query) ||
+          archetype.includes(query) ||
+          author.includes(query) ||
+          takeaways.includes(query) ||
+          deepTakeaways.includes(query) ||
+          triad.includes(query) ||
+          strategicContext.includes(query) ||
+          downstreamImpact.includes(query)
+        );
       }
       return true;
     });
@@ -130,9 +153,10 @@ export default function App() {
     setSpotlightIndex(null);
   };
 
-  // Deep Analysis Handlers
+  // Deep Analysis Handlers (Closes background Spotlight to prevent modal stacking & Escape key conflicts)
   const handleOpenDeepAnalysis = (card: IntelligenceCard, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
+    setSpotlightIndex(null);
     setDeepAnalysisCard(card);
   };
 
@@ -163,10 +187,10 @@ export default function App() {
         runCount={runs.length}
       />
 
-      {/* Main Container */}
+      {/* Main Content Dashboard */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        {/* Run Selector with interactive labels (no delete button on dashboard) */}
-        {runs.length > 0 && (
+        {/* Active Run Selector & Labels Header */}
+        {activeRun && (
           <RunSelector
             runs={runs}
             activeRunId={activeRunId}
@@ -269,9 +293,9 @@ export default function App() {
           </Card>
         )}
 
-        {/* Responsive Cards Grid */}
+        {/* Dual-Mode Intelligence Cards Grid */}
         {!isLoading && filteredCards.length > 0 && (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 sm:gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 sm:gap-6 items-stretch">
             {filteredCards.map((card, index) => (
               <CardItem
                 key={card.story_id || index}
@@ -308,6 +332,7 @@ export default function App() {
           onNext={handleNextSpotlight}
           onPrev={handlePrevSpotlight}
           onOpenDeepAnalysis={(card) => {
+            setSpotlightIndex(null);
             setDeepAnalysisCard(card);
           }}
         />

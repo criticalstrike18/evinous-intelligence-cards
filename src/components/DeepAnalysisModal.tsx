@@ -14,6 +14,7 @@ import {
   MessageSquare,
 } from 'lucide-react';
 import type { IntelligenceCard } from '../types/card';
+import { getCardCategory } from '../lib/database';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { Separator } from './ui/separator';
@@ -46,7 +47,7 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
   const triad = dossier?.perspective_triad;
   const metrics = card.frontend_serving_metrics;
   const takeaways = dossier?.key_takeaways || card.mode_1_quick_read?.key_takeaways || [];
-  const categoryLabel = card.category || card.archetype?.replace(/_/g, ' ') || 'Intelligence';
+  const categoryLabel = getCardCategory(card);
   const consensusDelta = metrics?.consensus_delta?.replace(/_/g, ' ') || null;
   const headline = dossier?.headline || card.canonical_headline || 'Intelligence Item';
 
@@ -108,45 +109,48 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
                   {categoryLabel}
                 </Badge>
                 {card.lifecycle_horizon && (
-                  <Badge variant="secondary" className="text-[10px] uppercase font-mono tracking-wider">
+                  <Badge variant="secondary" className="text-xs uppercase font-mono tracking-wider">
                     {card.lifecycle_horizon}
                   </Badge>
                 )}
                 {consensusDelta && (
-                  <Badge variant="outline" className="capitalize text-xs">
-                    {consensusDelta}
+                  <Badge variant="outline" className="text-xs font-mono capitalize">
+                    Consensus: {consensusDelta}
                   </Badge>
                 )}
-                <span className="text-xs text-muted-foreground ml-auto flex items-center gap-1 font-mono">
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>5 min read</span>
-                </span>
               </div>
 
-              {/* Editorial Serif Headline */}
-              <h1 className="text-2xl sm:text-3xl md:text-4xl font-serif font-bold tracking-tight text-foreground leading-[1.25]">
+              {/* Editorial Headline */}
+              <h1 className="font-serif text-2xl sm:text-3xl md:text-4xl font-bold leading-tight tracking-tight text-foreground">
                 {headline}
               </h1>
 
-              {/* Author, Source & Signal Heat Metadata Row */}
-              <div className="flex items-center justify-between flex-wrap gap-4 py-3 border-y border-border/60 text-xs text-muted-foreground">
-                <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold font-mono text-sm shrink-0">
-                    <User className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="font-medium text-foreground text-sm">
-                      {card.lead_author || 'Evinous Intelligence Desk'}
+              {/* Byline, Source and Metadata */}
+              <div className="flex flex-wrap items-center justify-between gap-4 py-3 border-y border-border/60 text-xs text-muted-foreground font-sans">
+                <div className="flex items-center gap-4 flex-wrap">
+                  {card.lead_author && (
+                    <div className="flex items-center gap-1.5">
+                      <User className="w-3.5 h-3.5" />
+                      <span>By <strong className="text-foreground font-medium">{card.lead_author}</strong></span>
                     </div>
-                    <div className="text-[11px] text-muted-foreground">
-                      Synthesized cross-platform intelligence analysis
+                  )}
+                  {card.total_cluster_items !== undefined && (
+                    <div className="flex items-center gap-1.5 font-mono">
+                      <Layers className="w-3.5 h-3.5" />
+                      <span>{card.total_cluster_items} Sources Synthesized</span>
                     </div>
-                  </div>
+                  )}
+                  {card.total_cluster_comments !== undefined && (
+                    <div className="flex items-center gap-1.5 font-mono">
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      <span>{card.total_cluster_comments} Comments Analyzed</span>
+                    </div>
+                  )}
                 </div>
 
-                <div className="flex items-center gap-3 text-xs">
+                <div className="flex items-center gap-3">
                   {metrics?.cultural_heat_score !== undefined && (
-                    <span className="flex items-center gap-1 font-mono font-semibold text-foreground bg-orange-500/10 text-orange-600 dark:text-orange-400 px-2.5 py-1 rounded-full">
+                    <span className="flex items-center gap-1 font-mono font-medium text-foreground bg-orange-500/10 text-orange-600 dark:text-orange-400 px-2.5 py-1 rounded-full">
                       <Flame className="w-3.5 h-3.5" />
                       <span>{Math.round(metrics.cultural_heat_score)} Heat</span>
                     </span>
@@ -171,7 +175,7 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
                 <ul className="space-y-3">
                   {takeaways.map((pt, idx) => (
                     <li key={idx} className="text-sm sm:text-base text-foreground/90 leading-relaxed flex items-start gap-3">
-                      <span className="text-primary font-bold text-lg leading-none shrink-0">•</span>
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0 mt-2" />
                       <span>{pt}</span>
                     </li>
                   ))}
@@ -184,10 +188,10 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
               <section className="space-y-3">
                 <div className="flex items-center gap-2 text-foreground font-bold text-lg tracking-tight">
                   <Compass className="w-5 h-5 text-primary" />
-                  <h2>I. Strategic Context & Industry Horizon</h2>
+                  <h2>I. Strategic Context &amp; Macro Horizon</h2>
                 </div>
-                <div className="prose prose-zinc dark:prose-invert max-w-none">
-                  <p className="text-base sm:text-lg text-foreground/90 leading-relaxed font-serif">
+                <div className="prose prose-neutral dark:prose-invert max-w-none">
+                  <p className="text-base sm:text-lg text-foreground/90 leading-relaxed font-serif whitespace-pre-line">
                     {dossier.strategic_context}
                   </p>
                 </div>
@@ -238,7 +242,7 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 text-violet-600 dark:text-violet-400 font-semibold text-sm">
                     <TrendingUp className="w-4 h-4" />
-                    <span>Expert & Industry Insider Perspective</span>
+                    <span>Expert &amp; Industry Insider Perspective</span>
                   </div>
                   <Badge variant="outline" className="text-[10px] uppercase font-mono text-violet-500 border-violet-500/30">
                     Analytical Forecast
@@ -248,12 +252,12 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
                   {triad?.expert_insider && triad.expert_insider.length > 0 ? (
                     triad.expert_insider.map((item, idx) => (
                       <div key={idx} className="flex items-start gap-2.5 leading-relaxed">
-                        <span className="text-violet-500 font-bold shrink-0 mt-0.5">—</span>
+                        <span className="text-violet-600 dark:text-violet-400 font-bold shrink-0 mt-0.5">—</span>
                         <span>{item}</span>
                       </div>
                     ))
                   ) : (
-                    <p className="text-muted-foreground italic">No expert commentary available.</p>
+                    <p className="text-muted-foreground italic">No expert insider perspective available.</p>
                   )}
                 </div>
               </div>
@@ -261,92 +265,56 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
               {/* Public Practitioner */}
               <div className="p-5 rounded-xl border border-border bg-card space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-semibold text-sm">
+                  <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400 font-semibold text-sm">
                     <Users className="w-4 h-4" />
-                    <span>Public Discourse & Audience Sentiment</span>
+                    <span>Public &amp; Community Practitioner Sentiment</span>
                   </div>
-                  <Badge variant="outline" className="text-[10px] uppercase font-mono text-emerald-500 border-emerald-500/30">
-                    Community Consensus
+                  <Badge variant="outline" className="text-[10px] uppercase font-mono text-blue-500 border-blue-500/30">
+                    Cultural Pulse
                   </Badge>
                 </div>
                 <div className="space-y-2 text-xs sm:text-sm text-foreground/90">
                   {triad?.public_practitioner && triad.public_practitioner.length > 0 ? (
                     triad.public_practitioner.map((item, idx) => (
                       <div key={idx} className="flex items-start gap-2.5 leading-relaxed">
-                        <span className="text-emerald-500 font-bold shrink-0 mt-0.5">—</span>
+                        <span className="text-blue-600 dark:text-blue-400 font-bold shrink-0 mt-0.5">—</span>
                         <span>{item}</span>
                       </div>
                     ))
                   ) : (
-                    <p className="text-muted-foreground italic">No public commentary available.</p>
+                    <p className="text-muted-foreground italic">No public reaction data available.</p>
                   )}
                 </div>
               </div>
             </section>
 
-            {/* 5. Section: Downstream Impact & Actionable Signals */}
+            <Separator className="my-8" />
+
+            {/* 5. Section: Downstream Impact & Cultural Trajectory */}
             {dossier?.downstream_impact && (
-              <>
-                <Separator className="my-8" />
-                <section className="space-y-3">
-                  <div className="flex items-center gap-2 text-foreground font-bold text-lg tracking-tight">
-                    <Target className="w-5 h-5 text-emerald-500" />
-                    <h2>III. Downstream Impact & Critical Signals</h2>
-                  </div>
-                  <div className="p-5 rounded-xl bg-emerald-500/5 border border-emerald-500/20">
-                    <p className="text-sm sm:text-base text-foreground/85 leading-relaxed">
-                      {dossier.downstream_impact}
-                    </p>
-                  </div>
-                </section>
-              </>
+              <section className="space-y-3 pb-8">
+                <div className="flex items-center gap-2 text-foreground font-bold text-lg tracking-tight">
+                  <Target className="w-5 h-5 text-primary" />
+                  <h2>III. Downstream Impact &amp; Second-Order Effects</h2>
+                </div>
+                <div className="prose prose-neutral dark:prose-invert max-w-none">
+                  <p className="text-base sm:text-lg text-foreground/90 leading-relaxed font-serif whitespace-pre-line">
+                    {dossier.downstream_impact}
+                  </p>
+                </div>
+              </section>
             )}
 
-            {/* 6. Cluster Signal Metrics & Citation Footer */}
-            <div className="pt-6 border-t border-border/80 space-y-4">
-              <div className="flex items-center justify-between text-xs text-muted-foreground flex-wrap gap-3">
-                <div className="flex items-center gap-4">
-                  <span className="flex items-center gap-1.5 font-mono">
-                    <Layers className="w-4 h-4 text-muted-foreground" />
-                    <span><strong>{card.total_cluster_items ?? 1}</strong> sources cross-referenced</span>
-                  </span>
-                  <span className="flex items-center gap-1.5 font-mono">
-                    <MessageSquare className="w-4 h-4 text-muted-foreground" />
-                    <span><strong>{card.total_cluster_comments ?? 0}</strong> comments parsed</span>
-                  </span>
-                </div>
-
-                {card.lead_url && (
-                  <a
-                    href={card.lead_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-1.5 text-primary hover:underline font-medium"
-                  >
-                    <span>Read Original Article</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                )}
-              </div>
+            {/* End of Dossier Sign-off */}
+            <div className="pt-6 border-t border-border flex items-center justify-between text-xs text-muted-foreground font-mono">
+              <span className="flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5" />
+                <span>Evinous Synthesis Engine</span>
+              </span>
+              <span>CONFIDENTIAL // EDITORIAL INTELLIGENCE</span>
             </div>
-
           </article>
         </ScrollArea>
-
-        {/* Article Footer Bar */}
-        <footer className="px-4 sm:px-8 py-3 border-t border-border bg-muted/20 flex items-center justify-between gap-4 shrink-0 text-xs text-muted-foreground">
-          <div className="truncate">
-            <span>Evinous Mode-2 Editorial Synthesis</span>
-          </div>
-          <Button
-            variant="default"
-            size="sm"
-            onClick={onClose}
-            className="cursor-pointer"
-          >
-            Close Article
-          </Button>
-        </footer>
       </div>
     </div>
   );

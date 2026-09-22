@@ -35,16 +35,42 @@ export const UploadModal: React.FC<UploadModalProps> = ({
   const [isProcessing, setIsProcessing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const resetForm = () => {
+    setRunName('');
+    setLabelsInput('');
+    setNotes('');
+    setJsonText('');
+    setFileName('');
+    setIsDragging(false);
+    setError(null);
+    setIsProcessing(false);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleClose = () => {
+    resetForm();
+    onClose();
+  };
+
+  // Reset form when modal closes or opens
+  useEffect(() => {
+    if (!isOpen) {
+      resetForm();
+    }
+  }, [isOpen]);
+
   // Close on Escape key press
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isOpen) {
-        onClose();
+        handleClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -143,7 +169,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
       };
 
       onUploadSuccess(newRun);
-      onClose();
+      handleClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to import cards.');
     } finally {
@@ -152,11 +178,16 @@ export const UploadModal: React.FC<UploadModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-hidden">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-hidden"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleClose();
+      }}
+    >
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-background/80 backdrop-blur-md transition-opacity"
-        onClick={onClose}
+        onClick={handleClose}
       />
 
       {/* Modal Container */}
@@ -179,8 +210,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
           <Button
             variant="ghost"
             size="icon"
-            onClick={onClose}
-            className="h-8 w-8 rounded-full cursor-pointer"
+            onClick={handleClose}
+            className="h-8 w-8 rounded-full cursor-pointer hover:bg-muted"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
@@ -278,30 +309,30 @@ export const UploadModal: React.FC<UploadModalProps> = ({
           {/* Optional Notes */}
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-foreground">
-              Notes (Optional)
+              Run Notes (Optional)
             </label>
             <input
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. Iteration with revised temperature 0.3"
-              className="w-full px-3 py-1.5 rounded-md border border-input bg-background text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-ring"
+              placeholder="e.g. Evaluated with 2026-09-22 box office clusters"
+              className="w-full px-3 py-1.5 text-xs rounded-md border border-input bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
             />
           </div>
 
-          {/* JSON Textarea Fallback */}
+          {/* Raw JSON Input / Fallback */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-medium text-foreground">
-                Or Paste JSON Direct
+                Or Paste JSON Directly
               </label>
               {jsonText && (
                 <button
                   type="button"
                   onClick={() => setJsonText('')}
-                  className="text-[11px] text-muted-foreground hover:text-foreground underline cursor-pointer"
+                  className="text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
                 >
-                  Clear
+                  Clear JSON
                 </button>
               )}
             </div>
@@ -309,20 +340,20 @@ export const UploadModal: React.FC<UploadModalProps> = ({
               rows={4}
               value={jsonText}
               onChange={(e) => setJsonText(e.target.value)}
-              placeholder='[ { "canonical_headline": "...", "mode_1_quick_read": { ... } } ]'
-              className="w-full font-mono text-xs p-2.5 rounded-md border border-input bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+              placeholder="Paste JSON cards array here..."
+              className="w-full p-2.5 font-mono text-[11px] rounded-md border border-input bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none leading-relaxed"
             />
           </div>
 
           {/* Footer Actions */}
-          <div className="flex items-center justify-end gap-2.5 pt-2">
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-border">
             <Button
               type="button"
               variant="outline"
               size="sm"
-              onClick={onClose}
+              onClick={handleClose}
               disabled={isProcessing}
-              className="cursor-pointer"
+              className="text-xs cursor-pointer"
             >
               Cancel
             </Button>
@@ -330,10 +361,19 @@ export const UploadModal: React.FC<UploadModalProps> = ({
               type="submit"
               size="sm"
               disabled={isProcessing || !jsonText.trim()}
-              className="cursor-pointer gap-1.5"
+              className="gap-2 text-xs cursor-pointer"
             >
-              {isProcessing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>Import Run</span>
+              {isProcessing ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Processing...</span>
+                </>
+              ) : (
+                <>
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Save & Import Run</span>
+                </>
+              )}
             </Button>
           </div>
         </form>

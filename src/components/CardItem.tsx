@@ -10,6 +10,7 @@ import {
   User,
 } from 'lucide-react';
 import type { IntelligenceCard } from '../types/card';
+import { getCardCategory } from '../lib/database';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from './ui/card';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
@@ -31,7 +32,7 @@ export const CardItem: React.FC<CardItemProps> = ({
   const metrics = card.frontend_serving_metrics;
   const takeaways = quickRead?.key_takeaways || [];
   const headline = quickRead?.headline || card.canonical_headline || 'Intelligence Item';
-  const categoryLabel = card.category || card.archetype?.replace(/_/g, ' ') || 'Intelligence';
+  const categoryLabel = getCardCategory(card);
   const consensusDelta = metrics?.consensus_delta?.replace(/_/g, ' ') || null;
 
   // Format consensus color scheme
@@ -44,15 +45,15 @@ export const CardItem: React.FC<CardItemProps> = ({
         </Badge>
       );
     }
-    if (lower.includes('backlash') || lower.includes('divided')) {
+    if (lower.includes('controversy') || lower.includes('polarization') || lower.includes('warning')) {
       return (
-        <Badge variant="outline" className="border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 capitalize text-[10px] shrink-0 font-medium">
+        <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 capitalize text-[10px] shrink-0 font-medium">
           {delta}
         </Badge>
       );
     }
     return (
-      <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 capitalize text-[10px] shrink-0 font-medium">
+      <Badge variant="outline" className="text-muted-foreground capitalize text-[10px] shrink-0 font-medium">
         {delta}
       </Badge>
     );
@@ -61,7 +62,7 @@ export const CardItem: React.FC<CardItemProps> = ({
   return (
     <Card
       onClick={() => onOpenCard(card, index)}
-      className="group relative flex flex-col h-full transition-all duration-200 hover:shadow-lg hover:border-primary/40 cursor-pointer overflow-hidden text-left rounded-xl border border-border/80 bg-card"
+      className="group flex flex-col justify-between overflow-hidden transition-all duration-200 hover:shadow-lg hover:border-primary/40 cursor-pointer text-left bg-card h-full min-h-[340px]"
     >
       {/* Card Header: Rank, Archetype, Status tags */}
       <CardHeader className="p-4 sm:p-5 pb-2.5 space-y-2.5 shrink-0">
@@ -97,13 +98,13 @@ export const CardItem: React.FC<CardItemProps> = ({
 
       {/* Card Body: Standardized Key Takeaways and Attribution */}
       <CardContent className="px-4 sm:px-5 pb-3.5 pt-0 flex-1 flex flex-col justify-between">
-        {/* Bullets with consistent row bounds */}
+        {/* Bullets with consistent row bounds & pixel-perfect baseline dot */}
         <div className="min-h-[5.5rem] flex flex-col justify-start">
           {takeaways.length > 0 && (
             <ul className="space-y-2">
               {takeaways.slice(0, 3).map((pt, idx) => (
                 <li key={idx} className="text-xs text-muted-foreground leading-relaxed flex items-start gap-2">
-                  <span className="text-primary font-bold shrink-0 leading-tight mt-0.5">•</span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0 mt-1.5" />
                   <span className="line-clamp-2">{pt}</span>
                 </li>
               ))}
