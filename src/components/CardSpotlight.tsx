@@ -13,7 +13,7 @@ import {
   User,
 } from 'lucide-react';
 import type { IntelligenceCard } from '../types/card';
-import { getCardCategory } from '../lib/database';
+import { getCardCategory, getCardKeywords } from '../lib/database';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from './ui/card';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
@@ -70,25 +70,36 @@ export const CardSpotlight: React.FC<CardSpotlightProps> = ({
   const headline = quickRead?.headline || currentCard.canonical_headline || 'Intelligence Item';
   const categoryLabel = getCardCategory(currentCard);
   const consensusDelta = metrics?.consensus_delta?.replace(/_/g, ' ') || null;
+  const keywords = getCardKeywords(currentCard);
 
+  // Calibrated semantic consensus badge scaling across themes
   const getConsensusBadge = (delta: string) => {
     const lower = delta.toLowerCase();
     if (lower.includes('celebration') || lower.includes('positive')) {
       return (
-        <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 capitalize text-xs font-medium">
+        <Badge
+          variant="outline"
+          className="border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 dark:border-emerald-500/30 dark:bg-emerald-950/40 capitalize text-xs font-medium tracking-normal h-5 rounded-md px-2"
+        >
           {delta}
         </Badge>
       );
     }
     if (lower.includes('backlash') || lower.includes('divided')) {
       return (
-        <Badge variant="outline" className="border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 capitalize text-xs font-medium">
+        <Badge
+          variant="outline"
+          className="border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300 dark:border-rose-500/30 dark:bg-rose-950/40 capitalize text-xs font-medium tracking-normal h-5 rounded-md px-2"
+        >
           {delta}
         </Badge>
       );
     }
     return (
-      <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 capitalize text-xs font-medium">
+      <Badge
+        variant="outline"
+        className="border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300 dark:border-amber-500/30 dark:bg-amber-950/40 capitalize text-xs font-medium tracking-normal h-5 rounded-md px-2"
+      >
         {delta}
       </Badge>
     );
@@ -107,10 +118,10 @@ export const CardSpotlight: React.FC<CardSpotlightProps> = ({
         {/* Top Control Bar: Pagination counter & Prev/Next/Close controls */}
         <div className="w-full flex items-center justify-between text-muted-foreground mb-3 px-1">
           <div className="flex items-center gap-2">
-            <Badge variant="secondary" className="font-mono tabular-nums text-xs px-2.5 py-0.5">
+            <Badge variant="secondary" className="font-mono tabular-nums tracking-wider text-xs px-2.5 py-0.5 h-6">
               Card {currentIndex + 1} of {cards.length}
             </Badge>
-            <span className="text-[11px] hidden sm:inline text-muted-foreground/80 font-mono">
+            <span className="text-[11px] hidden sm:inline text-muted-foreground/80 font-mono tracking-wider">
               (Use keyboard ← → or swipe)
             </span>
           </div>
@@ -161,14 +172,23 @@ export const CardSpotlight: React.FC<CardSpotlightProps> = ({
                 <CardHeader className="p-5 sm:p-7 pb-4 space-y-3 shrink-0">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2">
-                      <Badge variant="secondary" className="font-mono tabular-nums font-bold text-xs px-2.5 py-0.5">
+                      <Badge
+                        variant="secondary"
+                        className="font-mono tabular-nums tracking-wider font-bold text-xs px-2.5 py-0.5 h-5 rounded-md bg-secondary text-secondary-foreground border border-border/60"
+                      >
                         #{currentCard.rank ?? currentIndex + 1}
                       </Badge>
-                      <Badge variant="outline" className="capitalize text-xs font-medium">
+                      <Badge
+                        variant="outline"
+                        className="capitalize text-xs font-medium tracking-normal h-5 rounded-md border-border/80 bg-background text-foreground px-2"
+                      >
                         {categoryLabel}
                       </Badge>
                       {currentCard.lifecycle_horizon && (
-                        <Badge variant="secondary" className="text-xs uppercase font-mono tracking-wider">
+                        <Badge
+                          variant="secondary"
+                          className="text-[10px] uppercase font-mono tracking-wider h-5 rounded-md px-2 text-muted-foreground bg-muted/50 border border-border/60"
+                        >
                           {currentCard.lifecycle_horizon}
                         </Badge>
                       )}
@@ -200,6 +220,23 @@ export const CardSpotlight: React.FC<CardSpotlightProps> = ({
                     </ul>
                   </div>
 
+                  {/* Entity & Topic Keywords */}
+                  {keywords.length > 0 && (
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground/70 mr-1">
+                        Entities:
+                      </span>
+                      {keywords.map((kw, i) => (
+                        <span
+                          key={i}
+                          className="inline-flex items-center text-[11px] font-mono tracking-wider text-muted-foreground bg-muted/50 px-2 py-0.5 rounded-md border border-border/50"
+                        >
+                          #{kw}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
                   {/* Source Information */}
                   <div className="flex items-center justify-between text-xs text-muted-foreground pt-1 flex-wrap gap-2">
                     {currentCard.lead_author ? (
@@ -229,39 +266,37 @@ export const CardSpotlight: React.FC<CardSpotlightProps> = ({
               <CardFooter className="px-5 py-3 sm:px-7 sm:py-4 flex items-center justify-between bg-muted/30 border-t border-border/80 shrink-0">
                 <div className="flex items-center gap-4 text-xs">
                   {metrics?.cultural_heat_score !== undefined && (
-                    <span className="flex items-center gap-1.5 font-mono tabular-nums font-medium text-foreground" title="Cultural Heat Score">
+                    <span className="flex items-center gap-1.5 font-mono tabular-nums tracking-wider font-medium text-foreground" title="Cultural Heat Score">
                       <Flame className="w-4 h-4 text-orange-500 shrink-0" />
                       <span>{Math.round(metrics.cultural_heat_score)} Heat</span>
                     </span>
                   )}
                   {metrics?.audience_interest_pct !== undefined && (
-                    <span className="flex items-center gap-1.5 font-mono tabular-nums font-medium text-foreground" title="Audience Interest">
+                    <span className="flex items-center gap-1.5 font-mono tabular-nums tracking-wider font-medium text-foreground" title="Audience Interest">
                       <TrendingUp className="w-4 h-4 text-blue-500 shrink-0" />
                       <span>{metrics.audience_interest_pct}% Interest</span>
                     </span>
                   )}
                   {currentCard.total_cluster_items !== undefined && (
-                    <span className="hidden sm:flex items-center gap-1.5 font-mono tabular-nums text-muted-foreground" title="Cluster Sources">
-                      <Layers className="w-3.5 h-3.5 shrink-0" />
-                      <span>{currentCard.total_cluster_items} sources</span>
+                    <span className="hidden sm:flex items-center gap-1.5 font-mono tabular-nums tracking-wider text-muted-foreground" title="Cluster Items">
+                      <Layers className="w-4 h-4 shrink-0" />
+                      <span>{currentCard.total_cluster_items} Sources</span>
                     </span>
                   )}
                   {currentCard.total_cluster_comments !== undefined && (
-                    <span className="hidden sm:flex items-center gap-1.5 font-mono tabular-nums text-muted-foreground" title="Comments Analyzed">
-                      <MessageSquare className="w-3.5 h-3.5 shrink-0" />
-                      <span>{currentCard.total_cluster_comments} comments</span>
+                    <span className="hidden sm:flex items-center gap-1.5 font-mono tabular-nums tracking-wider text-muted-foreground" title="Comments Analyzed">
+                      <MessageSquare className="w-4 h-4 shrink-0" />
+                      <span>{currentCard.total_cluster_comments}</span>
                     </span>
                   )}
                 </div>
 
                 <Button
-                  variant="default"
-                  size="sm"
                   onClick={() => onOpenDeepAnalysis(currentCard)}
-                  className="gap-2 cursor-pointer shadow-xs text-xs sm:text-sm font-medium h-8 px-3.5 rounded-lg"
+                  className="gap-2 cursor-pointer shadow-sm text-xs sm:text-sm font-medium"
                 >
                   <FileSearch className="w-4 h-4" />
-                  <span>View Dossier</span>
+                  <span>Deep Analytical Dossier</span>
                 </Button>
               </CardFooter>
             </Card>

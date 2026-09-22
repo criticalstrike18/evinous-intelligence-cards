@@ -14,7 +14,7 @@ import {
   MessageSquare,
 } from 'lucide-react';
 import type { IntelligenceCard } from '../types/card';
-import { getCardCategory } from '../lib/database';
+import { getCardCategory, getCardKeywords } from '../lib/database';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { Separator } from './ui/separator';
@@ -50,6 +50,40 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
   const categoryLabel = getCardCategory(card);
   const consensusDelta = metrics?.consensus_delta?.replace(/_/g, ' ') || null;
   const headline = dossier?.headline || card.canonical_headline || 'Intelligence Item';
+  const keywords = getCardKeywords(card);
+
+  // Calibrated semantic consensus badge scaling across themes
+  const getConsensusBadge = (delta: string) => {
+    const lower = delta.toLowerCase();
+    if (lower.includes('celebration') || lower.includes('positive')) {
+      return (
+        <Badge
+          variant="outline"
+          className="border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 dark:border-emerald-500/30 dark:bg-emerald-950/40 capitalize text-xs font-medium tracking-normal h-5 rounded-md px-2"
+        >
+          {delta}
+        </Badge>
+      );
+    }
+    if (lower.includes('backlash') || lower.includes('divided')) {
+      return (
+        <Badge
+          variant="outline"
+          className="border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300 dark:border-rose-500/30 dark:bg-rose-950/40 capitalize text-xs font-medium tracking-normal h-5 rounded-md px-2"
+        >
+          {delta}
+        </Badge>
+      );
+    }
+    return (
+      <Badge
+        variant="outline"
+        className="border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300 dark:border-amber-500/30 dark:bg-amber-950/40 capitalize text-xs font-medium tracking-normal h-5 rounded-md px-2"
+      >
+        {delta}
+      </Badge>
+    );
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6 overflow-hidden">
@@ -64,7 +98,7 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
         {/* Sticky Article Navigation & Actions Bar */}
         <header className="px-4 sm:px-8 py-3.5 border-b border-border bg-card/95 backdrop-blur-md flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <Badge variant="secondary" className="font-mono text-xs font-bold px-2 py-0.5 shrink-0">
+            <Badge variant="secondary" className="font-mono tabular-nums tracking-wider text-xs font-bold px-2 py-0.5 shrink-0">
               Rank #{card.rank || 1}
             </Badge>
             <span className="text-xs text-muted-foreground font-mono uppercase tracking-wider truncate">
@@ -106,19 +140,21 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
             {/* 1. Article Header Section */}
             <div className="space-y-4">
               <div className="flex items-center gap-2 flex-wrap">
-                <Badge variant="outline" className="capitalize text-xs font-medium border-primary/30 text-primary">
+                <Badge
+                  variant="outline"
+                  className="capitalize text-xs font-medium tracking-normal h-5 rounded-md border-primary/30 text-primary px-2"
+                >
                   {categoryLabel}
                 </Badge>
                 {card.lifecycle_horizon && (
-                  <Badge variant="secondary" className="text-xs uppercase font-mono tracking-wider">
+                  <Badge
+                    variant="secondary"
+                    className="text-xs uppercase font-mono tracking-wider h-5 rounded-md px-2 text-muted-foreground bg-muted/50 border border-border/60"
+                  >
                     {card.lifecycle_horizon}
                   </Badge>
                 )}
-                {consensusDelta && (
-                  <Badge variant="outline" className="text-xs font-mono capitalize">
-                    Consensus: {consensusDelta}
-                  </Badge>
-                )}
+                {consensusDelta && getConsensusBadge(consensusDelta)}
               </div>
 
               {/* Editorial Headline */}
@@ -136,13 +172,13 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
                     </div>
                   )}
                   {card.total_cluster_items !== undefined && (
-                    <div className="flex items-center gap-1.5 font-mono">
+                    <div className="flex items-center gap-1.5 font-mono tabular-nums tracking-wider">
                       <Layers className="w-3.5 h-3.5" />
                       <span>{card.total_cluster_items} Sources Synthesized</span>
                     </div>
                   )}
                   {card.total_cluster_comments !== undefined && (
-                    <div className="flex items-center gap-1.5 font-mono">
+                    <div className="flex items-center gap-1.5 font-mono tabular-nums tracking-wider">
                       <MessageSquare className="w-3.5 h-3.5" />
                       <span>{card.total_cluster_comments} Comments Analyzed</span>
                     </div>
@@ -151,25 +187,42 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
 
                 <div className="flex items-center gap-3">
                   {metrics?.cultural_heat_score !== undefined && (
-                    <span className="flex items-center gap-1 font-mono font-medium text-foreground bg-orange-500/10 text-orange-600 dark:text-orange-400 px-2.5 py-1 rounded-full">
+                    <span className="flex items-center gap-1 font-mono tabular-nums tracking-wider font-medium text-foreground bg-orange-500/10 text-orange-600 dark:text-orange-400 px-2.5 py-1 rounded-full">
                       <Flame className="w-3.5 h-3.5" />
                       <span>{Math.round(metrics.cultural_heat_score)} Heat</span>
                     </span>
                   )}
                   {metrics?.audience_interest_pct !== undefined && (
-                    <span className="flex items-center gap-1 font-medium font-mono text-foreground bg-blue-500/10 text-blue-600 dark:text-blue-400 px-2.5 py-1 rounded-full">
+                    <span className="flex items-center gap-1 font-medium font-mono tabular-nums tracking-wider text-foreground bg-blue-500/10 text-blue-600 dark:text-blue-400 px-2.5 py-1 rounded-full">
                       <TrendingUp className="w-3.5 h-3.5" />
                       <span>{metrics.audience_interest_pct}% Interest</span>
                     </span>
                   )}
                 </div>
               </div>
+
+              {/* Entity Chips */}
+              {keywords.length > 0 && (
+                <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground/70 mr-1">
+                    Entities &amp; Topics:
+                  </span>
+                  {keywords.map((kw, i) => (
+                    <span
+                      key={i}
+                      className="inline-flex items-center text-[11px] font-mono tracking-wider text-muted-foreground bg-muted/40 hover:bg-muted/70 px-2 py-0.5 rounded-md border border-border/50 transition-colors"
+                    >
+                      #{kw}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* 2. Executive Key Takeaways (Lead Summary Box) */}
             <section className="space-y-4">
               <div className="p-6 rounded-xl bg-muted/40 border border-border/80 space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-widest font-mono text-primary flex items-center gap-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider font-mono text-primary flex items-center gap-2">
                   <span className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />
                   Executive Takeaway Summary
                 </h3>
@@ -187,9 +240,11 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
             {/* 3. Section: Strategic Context & Macro Horizon (Editorial Serif Body) */}
             {dossier?.strategic_context && (
               <section className="space-y-3">
-                <div className="flex items-center gap-2 text-foreground font-bold text-lg tracking-tight">
-                  <Compass className="w-5 h-5 text-primary" />
-                  <h2>I. Strategic Context &amp; Macro Horizon</h2>
+                <div className="flex items-center gap-2.5">
+                  <Compass className="w-5 h-5 text-primary shrink-0" />
+                  <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                    I. Strategic Context &amp; Macro Horizon
+                  </h2>
                 </div>
                 <div className="prose prose-neutral dark:prose-invert max-w-none">
                   <p className="text-base sm:text-lg text-foreground/90 leading-relaxed font-serif whitespace-pre-line">
@@ -204,9 +259,11 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
             {/* 4. Section: Perspective Triad (Structured Editorial Analysis) */}
             <section className="space-y-6">
               <div className="space-y-1">
-                <div className="flex items-center gap-2 text-foreground font-bold text-lg tracking-tight">
-                  <Layers className="w-5 h-5 text-primary" />
-                  <h2>II. Cross-Platform Perspective Triad</h2>
+                <div className="flex items-center gap-2.5">
+                  <Layers className="w-5 h-5 text-primary shrink-0" />
+                  <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                    II. Cross-Platform Perspective Triad
+                  </h2>
                 </div>
                 <p className="text-xs text-muted-foreground">
                   Rigorous comparison of verified trade reporting, expert insider analysis, and public reaction.
@@ -216,11 +273,13 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
               {/* Trade Anchor */}
               <div className="p-5 rounded-xl border border-border bg-card space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-primary font-semibold text-sm">
-                    <ShieldCheck className="w-4 h-4" />
-                    <span>The Trade Anchor</span>
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-primary" />
+                    <h3 className="font-serif font-bold text-base text-foreground tracking-tight">
+                      The Trade Anchor
+                    </h3>
                   </div>
-                  <Badge variant="outline" className="text-[10px] uppercase font-mono">
+                  <Badge variant="outline" className="text-[10px] uppercase font-mono tracking-wider">
                     Verified Industry Facts
                   </Badge>
                 </div>
@@ -241,11 +300,13 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
               {/* Expert Insider */}
               <div className="p-5 rounded-xl border border-border bg-card space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-violet-600 dark:text-violet-400 font-semibold text-sm">
-                    <TrendingUp className="w-4 h-4" />
-                    <span>Expert &amp; Industry Insider Perspective</span>
+                  <div className="flex items-center gap-2">
+                    <TrendingUp className="w-4 h-4 text-violet-600 dark:text-violet-400" />
+                    <h3 className="font-serif font-bold text-base text-violet-700 dark:text-violet-300 tracking-tight">
+                      Expert &amp; Industry Insider Perspective
+                    </h3>
                   </div>
-                  <Badge variant="outline" className="text-[10px] uppercase font-mono text-violet-500 border-violet-500/30">
+                  <Badge variant="outline" className="text-[10px] uppercase font-mono tracking-wider text-violet-500 border-violet-500/30">
                     Analytical Forecast
                   </Badge>
                 </div>
@@ -266,11 +327,13 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
               {/* Public Practitioner */}
               <div className="p-5 rounded-xl border border-border bg-card space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400 font-semibold text-sm">
-                    <Users className="w-4 h-4" />
-                    <span>Public &amp; Community Practitioner Sentiment</span>
+                  <div className="flex items-center gap-2">
+                    <Users className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    <h3 className="font-serif font-bold text-base text-blue-700 dark:text-blue-300 tracking-tight">
+                      Public &amp; Community Practitioner Sentiment
+                    </h3>
                   </div>
-                  <Badge variant="outline" className="text-[10px] uppercase font-mono text-blue-500 border-blue-500/30">
+                  <Badge variant="outline" className="text-[10px] uppercase font-mono tracking-wider text-blue-500 border-blue-500/30">
                     Cultural Pulse
                   </Badge>
                 </div>
@@ -294,9 +357,11 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
             {/* 5. Section: Downstream Impact & Cultural Trajectory */}
             {dossier?.downstream_impact && (
               <section className="space-y-3 pb-8">
-                <div className="flex items-center gap-2 text-foreground font-bold text-lg tracking-tight">
-                  <Target className="w-5 h-5 text-primary" />
-                  <h2>III. Downstream Impact &amp; Second-Order Effects</h2>
+                <div className="flex items-center gap-2.5">
+                  <Target className="w-5 h-5 text-primary shrink-0" />
+                  <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                    III. Downstream Impact &amp; Second-Order Effects
+                  </h2>
                 </div>
                 <div className="prose prose-neutral dark:prose-invert max-w-none">
                   <p className="text-base sm:text-lg text-foreground/90 leading-relaxed font-serif whitespace-pre-line">
@@ -307,7 +372,7 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
             )}
 
             {/* End of Dossier Sign-off */}
-            <div className="pt-6 border-t border-border flex items-center justify-between text-xs text-muted-foreground font-mono">
+            <div className="pt-6 border-t border-border flex items-center justify-between text-xs text-muted-foreground font-mono tracking-wider">
               <span className="flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5" />
                 <span>Evinous Synthesis Engine</span>

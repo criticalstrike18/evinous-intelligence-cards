@@ -12,6 +12,54 @@ export function getCardCategory(card: Partial<IntelligenceCard>): string {
   return 'General';
 }
 
+export function getCardKeywords(card: Partial<IntelligenceCard>): string[] {
+  if (Array.isArray(card.keywords) && card.keywords.length > 0) {
+    return card.keywords.slice(0, 3);
+  }
+  if (Array.isArray(card.tags) && card.tags.length > 0) {
+    return card.tags.slice(0, 3);
+  }
+  if (Array.isArray(card.entities) && card.entities.length > 0) {
+    return card.entities.slice(0, 3);
+  }
+
+  const results: string[] = [];
+
+  // 1. Archetype / Topic
+  if (card.archetype) {
+    const cleanArchetype = card.archetype
+      .replace(/_/g, ' ')
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+    results.push(cleanArchetype);
+  }
+
+  // 2. Story entity from story_id
+  if (card.story_id) {
+    const parts = card.story_id
+      .replace(/^evt_[a-z]+_/, '')
+      .replace(/_\d{4}$/, '')
+      .split('_');
+    if (parts.length > 0 && parts[0]) {
+      const entity = parts
+        .slice(0, 2)
+        .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+        .join(' ');
+      if (entity && !results.includes(entity)) {
+        results.push(entity);
+      }
+    }
+  }
+
+  // 3. Lead Author or entity
+  if (card.lead_author && !card.lead_author.toLowerCase().includes('bot') && results.length < 3) {
+    if (!results.includes(card.lead_author)) {
+      results.push(card.lead_author);
+    }
+  }
+
+  return results.slice(0, 3);
+}
+
 export function sanitizeCards(rawCards: readonly unknown[] | unknown[]): IntelligenceCard[] {
   return rawCards.map((item, idx) => {
     const card = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
@@ -69,48 +117,30 @@ export async function fetchAllRuns(): Promise<RunRecord[]> {
     // Ingestion worker not reachable or in standalone static mode; fallback to persistent local store
   }
 
-  // Resilient browser-native local store
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
+  const stored = localStorage.getItem(STORAGE_KEY);
+  if (stored) {
+    try {
+      const parsed = JSON.parse(stored);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed.map((run: RunRecord) => {
-          const sanitizedCards = sanitizeCards(run.cards || []);
-          const categoriesSet = new Set<string>();
-          sanitizedCards.forEach((c) => {
-            if (c.category) categoriesSet.add(c.category);
-          });
-          return {
-            ...run,
-            cards: sanitizedCards,
-            categories: Array.from(categoriesSet),
-          };
-        }) as RunRecord[];
+        return parsed;
       }
+    } catch {
+      // Fallback
     }
-  } catch (err) {
-    console.error('Failed to load runs from local store:', err);
   }
-
   return [];
 }
 
 /**
- * Saves a run to both persistent local store and pushes to ingestion endpoint if available
+ * Persists a new run record locally and attempts to sync to backend D1 database
  */
 export async function saveRun(run: RunRecord): Promise<void> {
-  // 1. Always persist locally
-  try {
-    const existing = await fetchAllRuns();
-    const filtered = existing.filter((r) => r.id !== run.id);
-    const updated = [run, ...filtered];
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-  } catch (err) {
-    console.error('Failed to persist run locally:', err);
-  }
+  const existing = await fetchAllRuns();
+  const filtered = existing.filter((r) => r.id !== run.id);
+  const updated = [run, ...filtered];
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
 
-  // 2. Push to ingestion endpoint
+  // Sync with cloud ingestion endpoint if available
   const apiEndpoint = import.meta.env.VITE_RUNS_API_URL || '/api/runs';
   try {
     await fetch(apiEndpoint, {
@@ -119,35 +149,17 @@ export async function saveRun(run: RunRecord): Promise<void> {
       body: JSON.stringify(run),
     });
   } catch {
-    // Silently continue if API is offline
+    // Local storage acts as offline-first backup
   }
 }
 
 /**
- * Updates labels on an existing run in local store and ingestion API
+ * Updates tags/labels on an existing run record
  */
 export async function updateRunLabels(runId: string, labels: string[]): Promise<void> {
-  // Update local storage
-  try {
-    const runs = await fetchAllRuns();
-    const target = runs.find((r) => r.id === runId);
-    if (target) {
-      target.labels = labels;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(runs));
-    }
-  } catch (err) {
-    console.error('Failed to update labels locally:', err);
-  }
-
-  // Update backend via API
-  const apiEndpoint = import.meta.env.VITE_RUNS_API_URL || '/api/runs';
-  try {
-    await fetch(`${apiEndpoint}?id=${encodeURIComponent(runId)}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ labels }),
-    });
-  } catch {
-    // API endpoint offline
-  }
+  const runs = await fetchAllRuns();
+  const target = runs.find((r) => r.id === runId);
+  if (!target) return;
+  target.labels = labels;
+  await saveRun(target);
 }

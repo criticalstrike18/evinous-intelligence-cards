@@ -43,6 +43,9 @@ export interface IntelligenceCard {
   mode_1_quick_read?: Mode1QuickRead;
   mode_2_deep_analytical_dossier?: Mode2DeepAnalyticalDossier;
   category?: string; // Derived or explicitly declared category
+  keywords?: string[];
+  tags?: string[];
+  entities?: string[];
   [key: string]: unknown;
 }
 
