@@ -91,7 +91,8 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
               size="icon"
               onClick={onClose}
               className="h-8 w-8 rounded-full cursor-pointer hover:bg-muted"
-              aria-label="Close dossier"
+              aria-label="Close Article"
+              title="Close Article"
             >
               <X className="w-4 h-4" />
             </Button>
