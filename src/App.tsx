@@ -7,7 +7,7 @@ import { CardSpotlight } from './components/CardSpotlight';
 import { DeepAnalysisModal } from './components/DeepAnalysisModal';
 import { UploadModal } from './components/UploadModal';
 import { useTheme } from './hooks/useTheme';
-import { fetchAllRuns, saveRun, deleteRun, sanitizeCards } from './lib/database';
+import { fetchAllRuns, saveRun, deleteRun, updateRunLabels, sanitizeCards } from './lib/database';
 import type { RunRecord, IntelligenceCard } from './types/card';
 import { seedCards } from './data/seed_cards';
 import { Search, X, Sparkles, FilterX } from 'lucide-react';
@@ -52,6 +52,7 @@ export default function App() {
             cards: sanitized,
             source_filename: 'dual_mode_intelligence_cards.json',
             notes: 'Initial test synthesis cards with dual-mode quick read and analytical dossiers',
+            labels: ['baseline', 'v1.0'],
           };
           await saveRun(seedRun);
           setRuns([seedRun]);
@@ -157,6 +158,14 @@ export default function App() {
     });
   };
 
+  // Update Run Labels Handler
+  const handleUpdateLabels = async (runId: string, labels: string[]) => {
+    await updateRunLabels(runId, labels);
+    setRuns((prev) =>
+      prev.map((r) => (r.id === runId ? { ...r, labels } : r))
+    );
+  };
+
   return (
     <div className="min-h-screen bg-background text-foreground transition-colors flex flex-col font-sans selection:bg-primary/20">
       {/* Top Navbar */}
@@ -169,7 +178,7 @@ export default function App() {
 
       {/* Main Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        {/* Run Selector */}
+        {/* Run Selector with interactive labels */}
         {runs.length > 0 && (
           <RunSelector
             runs={runs}
@@ -179,6 +188,7 @@ export default function App() {
               setSelectedCategory(null);
             }}
             onDeleteRun={handleDeleteRun}
+            onUpdateLabels={handleUpdateLabels}
           />
         )}
 

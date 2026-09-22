@@ -32,7 +32,6 @@ export function sanitizeCards(rawCards: readonly unknown[] | unknown[]): Intelli
  * Loads all recorded runs from local storage or cloud ingestion endpoint
  */
 export async function fetchAllRuns(): Promise<RunRecord[]> {
-  // First, check if there is an ingestion API endpoint (e.g. Cloudflare Worker or local ingest server)
   const apiEndpoint = import.meta.env.VITE_RUNS_API_URL || '/api/runs';
   try {
     const res = await fetch(apiEndpoint, { method: 'GET' });
@@ -76,7 +75,7 @@ export async function saveRun(run: RunRecord): Promise<void> {
     console.error('Failed to persist run locally:', err);
   }
 
-  // 2. Push to ingestion endpoint if configured (e.g., Cloudflare Worker KV/D1 or ingest server)
+  // 2. Push to ingestion endpoint
   const apiEndpoint = import.meta.env.VITE_RUNS_API_URL || '/api/runs';
   try {
     await fetch(apiEndpoint, {
@@ -86,6 +85,35 @@ export async function saveRun(run: RunRecord): Promise<void> {
     });
   } catch {
     // Ingest API endpoint optional
+  }
+}
+
+/**
+ * Updates labels for a run dynamically in local storage and Cloudflare D1
+ */
+export async function updateRunLabels(runId: string, labels: string[]): Promise<void> {
+  // 1. Update local storage
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed: RunRecord[] = JSON.parse(raw);
+      const updated = parsed.map((r) => (r.id === runId ? { ...r, labels } : r));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    }
+  } catch (err) {
+    console.error('Failed to update run labels in local storage:', err);
+  }
+
+  // 2. Update via PATCH endpoint
+  const apiEndpoint = import.meta.env.VITE_RUNS_API_URL || '/api/runs';
+  try {
+    await fetch(`${apiEndpoint}/${runId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ labels }),
+    });
+  } catch {
+    // Ignored in offline mode
   }
 }
 

@@ -55,4 +55,5 @@ export interface RunRecord {
   cards: IntelligenceCard[];
   source_filename?: string;
   notes?: string;
+  labels?: string[]; // Custom tags/labels (e.g. 'production', 'v2-candidate', 'baseline', 'high-temp')
 }

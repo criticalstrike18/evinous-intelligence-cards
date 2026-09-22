@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
+  Tag,
 } from 'lucide-react';
 import { sanitizeCards } from '../lib/database';
 import type { RunRecord, IntelligenceCard } from '../types/card';
@@ -25,6 +26,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
   onUploadSuccess,
 }) => {
   const [runName, setRunName] = useState('');
+  const [labelsInput, setLabelsInput] = useState('');
   const [notes, setNotes] = useState('');
   const [jsonText, setJsonText] = useState('');
   const [fileName, setFileName] = useState('');
@@ -111,6 +113,12 @@ export const UploadModal: React.FC<UploadModalProps> = ({
         if (c.category) categoriesSet.add(c.category);
       });
 
+      // Parse comma-separated labels
+      const parsedLabels = labelsInput
+        .split(',')
+        .map((l) => l.trim().toLowerCase())
+        .filter((l) => l.length > 0);
+
       const newRun: RunRecord = {
         id: `run_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
         run_name: runName.trim() || `Run ${new Date().toLocaleDateString()}`,
@@ -120,6 +128,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
         cards: sanitized,
         source_filename: fileName || undefined,
         notes: notes.trim() || undefined,
+        labels: parsedLabels,
       };
 
       onUploadSuccess(newRun);
@@ -187,6 +196,24 @@ export const UploadModal: React.FC<UploadModalProps> = ({
               onChange={(e) => setRunName(e.target.value)}
               placeholder="e.g., Weekend Box Office & Streaming Run"
               className="w-full px-3 py-2 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+            />
+          </div>
+
+          {/* Run Labels / Tags */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-medium text-foreground flex items-center gap-1">
+                <Tag className="w-3.5 h-3.5 text-primary" />
+                <span>Run Labels & Tags</span>
+              </label>
+              <span className="text-[11px] text-muted-foreground">Comma-separated</span>
+            </div>
+            <input
+              type="text"
+              value={labelsInput}
+              onChange={(e) => setLabelsInput(e.target.value)}
+              placeholder="e.g. baseline, v2-test, temp-0.2, entertainment"
+              className="w-full px-3 py-1.5 font-mono text-xs rounded-md border border-input bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
             />
           </div>
 

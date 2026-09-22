@@ -24,8 +24,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       if (results && results.length > 0) {
         const formatted = results.map((row: any) => ({
           ...row,
-          categories: typeof row.categories === 'string' ? JSON.parse(row.categories) : row.categories,
-          cards: typeof row.cards === 'string' ? JSON.parse(row.cards) : row.cards,
+          categories: typeof row.categories === 'string' ? JSON.parse(row.categories) : (row.categories || []),
+          cards: typeof row.cards === 'string' ? JSON.parse(row.cards) : (row.cards || []),
+          labels: typeof row.labels === 'string' ? JSON.parse(row.labels) : (row.labels || []),
         }));
         return new Response(JSON.stringify(formatted), {
           headers: {
@@ -69,22 +70,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     const body: any = await request.json();
 
-    // 1. Insert into Cloudflare D1
-    if (env.DB) {
-      const categoriesJson = JSON.stringify(body.categories || []);
-      const cardsJson = JSON.stringify(body.cards || []);
+    const labelsJson = JSON.stringify(body.labels || []);
+    const categoriesJson = JSON.stringify(body.categories || []);
+    const cardsJson = JSON.stringify(body.cards || []);
 
+    // 1. Insert or update in Cloudflare D1
+    if (env.DB) {
       await env.DB.prepare(
-        `INSERT INTO intelligence_runs (id, run_name, uploaded_at, card_count, categories, cards, source_filename, notes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET
-           run_name = excluded.run_name,
-           uploaded_at = excluded.uploaded_at,
-           card_count = excluded.card_count,
-           categories = excluded.categories,
-           cards = excluded.cards,
-           source_filename = excluded.source_filename,
-           notes = excluded.notes`
+        `INSERT INTO intelligence_runs (id, run_name, uploaded_at, card_count, categories, cards, source_filename, notes, labels)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)\n         ON CONFLICT(id) DO UPDATE SET\n           run_name = excluded.run_name,\n           uploaded_at = excluded.uploaded_at,\n           card_count = excluded.card_count,\n           categories = excluded.categories,\n           cards = excluded.cards,\n           source_filename = excluded.source_filename,\n           notes = excluded.notes,\n           labels = excluded.labels`
       ).bind(
         body.id,
         body.run_name || 'Unnamed Run',
@@ -93,7 +86,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         categoriesJson,
         cardsJson,
         body.source_filename || null,
-        body.notes || null
+        body.notes || null,
+        labelsJson
       ).run();
     }
 
@@ -104,7 +98,55 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       await env.RUNS_KV.put('all_runs', JSON.stringify(updated));
     }
 
-    return new Response(JSON.stringify({ status: 'ok', id: body.id }), {
+    return new Response(JSON.stringify({ status: 'ok', id: body.id, labels: body.labels || [] }), {
+      headers: {
+        'Content-Type': 'application/json',
+        'Access-Control-Allow-Origin': '*',
+      },
+    });
+  } catch (err: any) {
+    return new Response(JSON.stringify({ error: err.message }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+};
+
+/**
+ * PATCH: Update run labels or notes dynamically without re-uploading all cards
+ */
+export const onRequestPatch: PagesFunction<Env> = async (context) => {
+  const { request, env } = context;
+
+  try {
+    const body: any = await request.json();
+    if (!body.id) {
+      return new Response(JSON.stringify({ error: 'Run id is required' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    if (env.DB) {
+      if (body.labels !== undefined) {
+        const labelsJson = JSON.stringify(body.labels || []);
+        await env.DB.prepare(
+          'UPDATE intelligence_runs SET labels = ? WHERE id = ?'
+        ).bind(labelsJson, body.id).run();
+      }
+      if (body.run_name !== undefined) {
+        await env.DB.prepare(
+          'UPDATE intelligence_runs SET run_name = ? WHERE id = ?'
+        ).bind(body.run_name, body.id).run();
+      }
+      if (body.notes !== undefined) {
+        await env.DB.prepare(
+          'UPDATE intelligence_runs SET notes = ? WHERE id = ?'
+        ).bind(body.notes, body.id).run();
+      }
+    }
+
+    return new Response(JSON.stringify({ status: 'ok', id: body.id, updated: true }), {
       headers: {
         'Content-Type': 'application/json',
         'Access-Control-Allow-Origin': '*',
