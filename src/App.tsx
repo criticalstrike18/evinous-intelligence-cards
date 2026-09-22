@@ -7,7 +7,7 @@ import { CardSpotlight } from './components/CardSpotlight';
 import { DeepAnalysisModal } from './components/DeepAnalysisModal';
 import { UploadModal } from './components/UploadModal';
 import { useTheme } from './hooks/useTheme';
-import { fetchAllRuns, saveRun, deleteRun, updateRunLabels, sanitizeCards } from './lib/database';
+import { fetchAllRuns, saveRun, updateRunLabels, sanitizeCards } from './lib/database';
 import type { RunRecord, IntelligenceCard } from './types/card';
 import { seedCards } from './data/seed_cards';
 import { Search, X, Sparkles, FilterX } from 'lucide-react';
@@ -145,19 +145,6 @@ export default function App() {
     setSearchQuery('');
   };
 
-  // Delete Run Handler
-  const handleDeleteRun = async (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    await deleteRun(id);
-    setRuns((prev) => {
-      const remaining = prev.filter((r) => r.id !== id);
-      if (activeRunId === id && remaining.length > 0) {
-        setActiveRunId(remaining[0].id);
-      }
-      return remaining;
-    });
-  };
-
   // Update Run Labels Handler
   const handleUpdateLabels = async (runId: string, labels: string[]) => {
     await updateRunLabels(runId, labels);
@@ -178,7 +165,7 @@ export default function App() {
 
       {/* Main Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        {/* Run Selector with interactive labels */}
+        {/* Run Selector with interactive labels (no delete button on dashboard) */}
         {runs.length > 0 && (
           <RunSelector
             runs={runs}
@@ -187,7 +174,6 @@ export default function App() {
               setActiveRunId(id);
               setSelectedCategory(null);
             }}
-            onDeleteRun={handleDeleteRun}
             onUpdateLabels={handleUpdateLabels}
           />
         )}

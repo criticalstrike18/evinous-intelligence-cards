@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { PlayCircle, Clock, Trash2, ChevronDown, Check, FileText, Tag, Plus, X } from 'lucide-react';
+import { PlayCircle, Clock, ChevronDown, Check, FileText, Tag, Plus, X } from 'lucide-react';
 import type { RunRecord } from '../types/card';
 import { Card } from './ui/card';
 import { Badge } from './ui/badge';
@@ -17,7 +17,6 @@ interface RunSelectorProps {
   runs: RunRecord[];
   activeRunId: string | null;
   onSelectRun: (id: string) => void;
-  onDeleteRun: (id: string, e: React.MouseEvent) => void;
   onUpdateLabels?: (runId: string, labels: string[]) => void;
 }
 
@@ -25,7 +24,6 @@ export const RunSelector: React.FC<RunSelectorProps> = ({
   runs,
   activeRunId,
   onSelectRun,
-  onDeleteRun,
   onUpdateLabels,
 }) => {
   const activeRun = runs.find((r) => r.id === activeRunId) || runs[0];
@@ -215,23 +213,6 @@ export const RunSelector: React.FC<RunSelectorProps> = ({
                         )}
                       </div>
                     </div>
-
-                    {runs.length > 1 && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (confirm(`Delete run "${r.run_name}"?`)) {
-                            onDeleteRun(r.id, e);
-                          }
-                        }}
-                        title="Delete Run"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </Button>
-                    )}
                   </DropdownMenuItem>
                 );
               })}
