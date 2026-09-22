@@ -80,7 +80,7 @@ export const RunSelector: React.FC<RunSelectorProps> = ({
               <h2 className="font-semibold text-foreground text-sm sm:text-base tracking-tight truncate">
                 {activeRun.run_name}
               </h2>
-              <Badge variant="secondary" className="font-mono text-xs px-2 py-0">
+              <Badge variant="secondary" className="font-mono tabular-nums text-xs px-2 py-0.5 h-5">
                 {activeRun.card_count} {activeRun.card_count === 1 ? 'card' : 'cards'}
               </Badge>
 
@@ -89,7 +89,7 @@ export const RunSelector: React.FC<RunSelectorProps> = ({
                 <Badge
                   key={lbl}
                   variant="outline"
-                  className="text-[11px] px-2 py-0 bg-primary/5 text-primary border-primary/20 flex items-center gap-1 group font-mono"
+                  className="text-[11px] px-2 py-0.5 h-5 bg-primary/5 text-primary border-primary/20 flex items-center gap-1 group font-mono"
                 >
                   <Tag className="w-2.5 h-2.5 opacity-70" />
                   <span>{lbl}</span>
@@ -131,7 +131,7 @@ export const RunSelector: React.FC<RunSelectorProps> = ({
                   ) : (
                     <button
                       onClick={() => setIsAddingTag(true)}
-                      className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer border border-dashed border-border rounded px-1.5 py-0 hover:border-primary/40"
+                      className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer border border-dashed border-border rounded px-1.5 py-0.5 hover:border-primary/40 h-5"
                       title="Add label to this run"
                     >
                       <Plus className="w-3 h-3" />
@@ -169,10 +169,10 @@ export const RunSelector: React.FC<RunSelectorProps> = ({
               <Button
                 variant="outline"
                 size="sm"
-                className="w-full sm:w-auto justify-between gap-2 text-xs font-medium cursor-pointer"
+                className="w-full sm:w-auto justify-between gap-2 h-8 text-xs font-medium cursor-pointer rounded-lg border-border/80 hover:bg-muted/50"
               >
-                <span>Switch Run ({runs.length})</span>
-                <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
+                <span className="truncate max-w-[180px] sm:max-w-[220px]">Switch Run ({runs.length})</span>
+                <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-72 sm:w-80 max-h-80 overflow-y-auto">
@@ -198,7 +198,7 @@ export const RunSelector: React.FC<RunSelectorProps> = ({
                       
                       {/* Subtitle: clean card count & timestamp */}
                       <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5">
-                        <span className="font-mono">{r.card_count} {r.card_count === 1 ? 'card' : 'cards'}</span>
+                        <span className="font-mono tabular-nums">{r.card_count} {r.card_count === 1 ? 'card' : 'cards'}</span>
                         <span>•</span>
                         <span>{formatDate(r.uploaded_at)}</span>
                       </div>

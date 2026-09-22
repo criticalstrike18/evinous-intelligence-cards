@@ -107,7 +107,7 @@ export const CardSpotlight: React.FC<CardSpotlightProps> = ({
         {/* Top Control Bar: Pagination counter & Prev/Next/Close controls */}
         <div className="w-full flex items-center justify-between text-muted-foreground mb-3 px-1">
           <div className="flex items-center gap-2">
-            <Badge variant="secondary" className="font-mono text-xs px-2.5 py-0.5">
+            <Badge variant="secondary" className="font-mono tabular-nums text-xs px-2.5 py-0.5">
               Card {currentIndex + 1} of {cards.length}
             </Badge>
             <span className="text-[11px] hidden sm:inline text-muted-foreground/80 font-mono">
@@ -156,12 +156,12 @@ export const CardSpotlight: React.FC<CardSpotlightProps> = ({
           <div className="w-full transition-transform duration-300 ease-out">
             <Card className="w-full shadow-2xl border-border bg-card overflow-hidden text-left flex flex-col max-h-[85vh]">
               {/* Scrollable Card Body if viewport is compact */}
-              <div className="overflow-y-auto flex-1">
+              <div className="overflow-y-auto flex-1 no-scrollbar">
                 {/* Header: Rank, Archetype, Consensus delta */}
                 <CardHeader className="p-5 sm:p-7 pb-4 space-y-3 shrink-0">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2">
-                      <Badge variant="secondary" className="font-mono font-bold text-xs px-2.5 py-0.5">
+                      <Badge variant="secondary" className="font-mono tabular-nums font-bold text-xs px-2.5 py-0.5">
                         #{currentCard.rank ?? currentIndex + 1}
                       </Badge>
                       <Badge variant="outline" className="capitalize text-xs font-medium">
@@ -193,7 +193,7 @@ export const CardSpotlight: React.FC<CardSpotlightProps> = ({
                     <ul className="space-y-3">
                       {takeaways.map((point, idx) => (
                         <li key={idx} className="text-sm sm:text-[15px] text-foreground/90 leading-relaxed flex items-start gap-2.5">
-                          <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0 mt-2" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-primary/90 ring-2 ring-primary/20 shrink-0 mt-2" />
                           <span>{point}</span>
                         </li>
                       ))}
@@ -229,25 +229,25 @@ export const CardSpotlight: React.FC<CardSpotlightProps> = ({
               <CardFooter className="px-5 py-3 sm:px-7 sm:py-4 flex items-center justify-between bg-muted/30 border-t border-border/80 shrink-0">
                 <div className="flex items-center gap-4 text-xs">
                   {metrics?.cultural_heat_score !== undefined && (
-                    <span className="flex items-center gap-1.5 font-mono font-medium text-foreground" title="Cultural Heat Score">
+                    <span className="flex items-center gap-1.5 font-mono tabular-nums font-medium text-foreground" title="Cultural Heat Score">
                       <Flame className="w-4 h-4 text-orange-500 shrink-0" />
                       <span>{Math.round(metrics.cultural_heat_score)} Heat</span>
                     </span>
                   )}
                   {metrics?.audience_interest_pct !== undefined && (
-                    <span className="flex items-center gap-1.5 font-mono font-medium text-foreground" title="Audience Interest">
+                    <span className="flex items-center gap-1.5 font-mono tabular-nums font-medium text-foreground" title="Audience Interest">
                       <TrendingUp className="w-4 h-4 text-blue-500 shrink-0" />
                       <span>{metrics.audience_interest_pct}% Interest</span>
                     </span>
                   )}
                   {currentCard.total_cluster_items !== undefined && (
-                    <span className="hidden sm:flex items-center gap-1.5 font-mono text-muted-foreground" title="Cluster Sources">
+                    <span className="hidden sm:flex items-center gap-1.5 font-mono tabular-nums text-muted-foreground" title="Cluster Sources">
                       <Layers className="w-3.5 h-3.5 shrink-0" />
                       <span>{currentCard.total_cluster_items} sources</span>
                     </span>
                   )}
                   {currentCard.total_cluster_comments !== undefined && (
-                    <span className="hidden sm:flex items-center gap-1.5 font-mono text-muted-foreground" title="Comments Analyzed">
+                    <span className="hidden sm:flex items-center gap-1.5 font-mono tabular-nums text-muted-foreground" title="Comments Analyzed">
                       <MessageSquare className="w-3.5 h-3.5 shrink-0" />
                       <span>{currentCard.total_cluster_comments} comments</span>
                     </span>
@@ -258,7 +258,7 @@ export const CardSpotlight: React.FC<CardSpotlightProps> = ({
                   variant="default"
                   size="sm"
                   onClick={() => onOpenDeepAnalysis(currentCard)}
-                  className="gap-2 cursor-pointer shadow-xs text-xs sm:text-sm font-medium h-8.5 px-3.5 rounded-lg"
+                  className="gap-2 cursor-pointer shadow-xs text-xs sm:text-sm font-medium h-8 px-3.5 rounded-lg"
                 >
                   <FileSearch className="w-4 h-4" />
                   <span>View Dossier</span>

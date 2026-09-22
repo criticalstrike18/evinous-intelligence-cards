@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Navbar } from './components/Navbar';
 import { RunSelector } from './components/RunSelector';
 import { CategoryFilter } from './components/CategoryFilter';
@@ -21,11 +21,28 @@ export default function App() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   // Modal states
   const [spotlightIndex, setSpotlightIndex] = useState<number | null>(null);
   const [deepAnalysisCard, setDeepAnalysisCard] = useState<IntelligenceCard | null>(null);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
+
+  // Global keyboard shortcuts: ⌘K or / to focus search
+  useEffect(() => {
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      const isTyping = ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName || '');
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (e.key === '/' && !isTyping) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, []);
 
   // Load runs on mount or initialize seed run
   useEffect(() => {
@@ -138,14 +155,14 @@ export default function App() {
   };
 
   const handleNextSpotlight = () => {
-    if (spotlightIndex !== null && spotlightIndex < filteredCards.length - 1) {
-      setSpotlightIndex(spotlightIndex + 1);
+    if (spotlightIndex !== null && activeRun) {
+      setSpotlightIndex((prev) => (prev !== null && prev < activeRun.cards.length - 1 ? prev + 1 : prev));
     }
   };
 
   const handlePrevSpotlight = () => {
-    if (spotlightIndex !== null && spotlightIndex > 0) {
-      setSpotlightIndex(spotlightIndex - 1);
+    if (spotlightIndex !== null) {
+      setSpotlightIndex((prev) => (prev !== null && prev > 0 ? prev - 1 : prev));
     }
   };
 
@@ -153,20 +170,22 @@ export default function App() {
     setSpotlightIndex(null);
   };
 
-  // Deep Analysis Handlers (Closes background Spotlight to prevent modal stacking & Escape key conflicts)
-  const handleOpenDeepAnalysis = (card: IntelligenceCard, e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
+  // Deep Analysis Handlers (Closes Spotlight to prevent modal stacking & Escape collision)
+  const handleOpenDeepAnalysis = (card: IntelligenceCard) => {
     setSpotlightIndex(null);
     setDeepAnalysisCard(card);
   };
 
-  // Upload Run Success Handler
+  const handleCloseDeepAnalysis = () => {
+    setDeepAnalysisCard(null);
+  };
+
+  // Upload Run Handler
   const handleUploadSuccess = async (newRun: RunRecord) => {
     await saveRun(newRun);
-    setRuns((prev) => [newRun, ...prev.filter((r) => r.id !== newRun.id)]);
+    setRuns((prev) => [newRun, ...prev]);
     setActiveRunId(newRun.id);
     setSelectedCategory(null);
-    setSearchQuery('');
   };
 
   // Update Run Labels Handler
@@ -216,24 +235,40 @@ export default function App() {
               />
             </div>
 
-            {/* Search Input */}
-            <div className="relative w-full md:w-72 shrink-0">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            {/* Search Input with Keyboard Shortcut & Focus Ring Glow */}
+            <div className="relative w-full md:w-80 shrink-0">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
               <input
+                ref={searchInputRef}
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setSearchQuery('');
+                    searchInputRef.current?.blur();
+                  }
+                }}
                 placeholder="Search headline, source, topics..."
-                className="w-full h-8 pl-9 pr-8 rounded-lg border border-input bg-background text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-ring transition-colors shadow-2xs"
+                className="w-full h-8 pl-9 pr-12 rounded-lg border border-input bg-background text-foreground text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/60 transition-all shadow-2xs"
               />
-              {searchQuery && (
+              {searchQuery ? (
                 <button
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                  onClick={() => {
+                    setSearchQuery('');
+                    searchInputRef.current?.focus();
+                  }}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer p-0.5"
                   aria-label="Clear search"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
+              ) : (
+                <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none hidden sm:flex items-center gap-0.5">
+                  <kbd className="text-[10px] font-mono font-medium text-muted-foreground/70 bg-muted/60 border border-border/80 px-1.5 py-0.2 rounded">
+                    ⌘K
+                  </kbd>
+                </div>
               )}
             </div>
           </div>
@@ -256,25 +291,46 @@ export default function App() {
           </div>
         )}
 
-        {/* Empty Search Results */}
+        {/* Empty Search Results with Editorial Suggestion Chips */}
         {!isLoading && filteredCards.length === 0 && (
-          <Card className="p-12 text-center flex flex-col items-center justify-center space-y-3 border-dashed">
-            <div className="p-3 rounded-full bg-muted/50 text-muted-foreground">
-              <FilterX className="w-6 h-6" />
+          <Card className="p-10 sm:p-14 text-center flex flex-col items-center justify-center space-y-4 border-dashed bg-card/60">
+            <div className="p-3.5 rounded-2xl bg-muted/70 text-muted-foreground ring-8 ring-muted/30">
+              <FilterX className="w-6 h-6 text-primary" />
             </div>
-            <h3 className="text-base font-semibold text-foreground">
-              No matching intelligence cards found
-            </h3>
-            <p className="text-xs text-muted-foreground max-w-sm">
-              No cards matched your filter criteria &quot;{searchQuery || selectedCategory}&quot;.
-            </p>
-            <div className="flex items-center gap-2 pt-2">
+            <div className="space-y-1.5 max-w-md">
+              <h3 className="font-serif text-lg sm:text-xl font-bold text-foreground">
+                No Matching Intelligence Cards
+              </h3>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                No cards matched your filter criteria &quot;{searchQuery || selectedCategory}&quot;.
+              </p>
+            </div>
+
+            {/* Quick Category Suggestion Chips */}
+            {categoriesList.length > 0 && (
+              <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1 max-w-lg">
+                {categoriesList.slice(0, 5).map((cat) => (
+                  <button
+                    key={cat}
+                    onClick={() => {
+                      setSelectedCategory(cat);
+                      setSearchQuery('');
+                    }}
+                    className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/60 transition-colors cursor-pointer"
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="flex items-center gap-2 pt-2 flex-wrap justify-center">
               {searchQuery && (
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => setSearchQuery('')}
-                  className="text-xs cursor-pointer"
+                  className="text-xs h-8 cursor-pointer"
                 >
                   Clear search
                 </Button>
@@ -284,11 +340,22 @@ export default function App() {
                   variant="outline"
                   size="sm"
                   onClick={() => setSelectedCategory(null)}
-                  className="text-xs cursor-pointer"
+                  className="text-xs h-8 cursor-pointer"
                 >
                   Show all categories
                 </Button>
               )}
+              <Button
+                variant="default"
+                size="sm"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSelectedCategory(null);
+                }}
+                className="text-xs h-8 cursor-pointer"
+              >
+                Reset all filters
+              </Button>
             </div>
           </Card>
         )}
@@ -323,26 +390,23 @@ export default function App() {
       </footer>
 
       {/* Spotlight Carousel Modal */}
-      {spotlightIndex !== null && (
+      {activeRun && (
         <CardSpotlight
-          cards={filteredCards}
-          currentIndex={spotlightIndex}
+          cards={activeRun.cards}
+          currentIndex={spotlightIndex ?? 0}
           isOpen={spotlightIndex !== null}
           onClose={handleCloseSpotlight}
           onNext={handleNextSpotlight}
           onPrev={handlePrevSpotlight}
-          onOpenDeepAnalysis={(card) => {
-            setSpotlightIndex(null);
-            setDeepAnalysisCard(card);
-          }}
+          onOpenDeepAnalysis={handleOpenDeepAnalysis}
         />
       )}
 
-      {/* Mode-2 Deep Analytical Dossier Modal */}
+      {/* Deep Analytical Dossier Modal */}
       <DeepAnalysisModal
         card={deepAnalysisCard}
-        isOpen={!!deepAnalysisCard}
-        onClose={() => setDeepAnalysisCard(null)}
+        isOpen={deepAnalysisCard !== null}
+        onClose={handleCloseDeepAnalysis}
       />
 
       {/* Upload Run Modal */}

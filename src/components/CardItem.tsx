@@ -40,39 +40,20 @@ export const CardItem: React.FC<CardItemProps> = ({
     const lower = delta.toLowerCase();
     if (lower.includes('celebration') || lower.includes('positive')) {
       return (
-        <Badge
-          variant="outline"
-          className="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 capitalize text-[10px] font-medium tracking-tight px-2 py-0.5 h-5 shrink-0"
-        >
+        <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 capitalize text-[11px] font-medium h-5">
           {delta}
         </Badge>
       );
     }
-    if (lower.includes('backlash') || lower.includes('controversy') || lower.includes('polarization')) {
+    if (lower.includes('backlash') || lower.includes('divided')) {
       return (
-        <Badge
-          variant="outline"
-          className="border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 capitalize text-[10px] font-medium tracking-tight px-2 py-0.5 h-5 shrink-0"
-        >
-          {delta}
-        </Badge>
-      );
-    }
-    if (lower.includes('warning') || lower.includes('divided') || lower.includes('shift')) {
-      return (
-        <Badge
-          variant="outline"
-          className="border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 capitalize text-[10px] font-medium tracking-tight px-2 py-0.5 h-5 shrink-0"
-        >
+        <Badge variant="outline" className="border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 capitalize text-[11px] font-medium h-5">
           {delta}
         </Badge>
       );
     }
     return (
-      <Badge
-        variant="outline"
-        className="border-border/70 bg-muted/40 text-muted-foreground capitalize text-[10px] font-medium tracking-tight px-2 py-0.5 h-5 shrink-0"
-      >
+      <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 capitalize text-[11px] font-medium h-5">
         {delta}
       </Badge>
     );
@@ -81,62 +62,51 @@ export const CardItem: React.FC<CardItemProps> = ({
   return (
     <Card
       onClick={() => onOpenCard(card, index)}
-      className="group flex flex-col justify-between overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-xl hover:border-primary/50 cursor-pointer text-left bg-card border border-border/80 dark:border-border/60 shadow-xs h-full min-h-[340px]"
+      className="group flex flex-col justify-between overflow-hidden cursor-pointer transition-all duration-200 hover:shadow-lg hover:-translate-y-1 hover:border-primary/50 border-border/80 bg-card text-card-foreground h-full"
     >
-      {/* Card Header: Rank, Archetype, Status tags */}
-      <CardHeader className="p-4 sm:p-5 pb-2.5 space-y-2.5 shrink-0">
-        <div className="flex items-center justify-between gap-2 min-h-[1.75rem]">
+      {/* Top Header: Rank, Archetype/Category, Lifecycle horizon, Consensus */}
+      <CardHeader className="p-4 sm:p-5 pb-3 space-y-2.5 shrink-0">
+        <div className="flex items-center justify-between gap-1.5 flex-wrap">
           <div className="flex items-center gap-1.5 flex-wrap">
-            {/* Rank */}
-            <Badge variant="secondary" className="font-mono tabular-nums font-bold text-xs px-2 py-0.5 h-5">
+            <Badge variant="secondary" className="font-mono tabular-nums text-xs font-semibold px-2 py-0.5 h-5">
               #{card.rank ?? index + 1}
             </Badge>
-
-            {/* Archetype / Category */}
-            <Badge variant="outline" className="text-xs capitalize font-medium px-2 py-0.5 h-5 border-border/80">
+            <Badge variant="outline" className="capitalize text-[11px] font-medium h-5">
               {categoryLabel}
             </Badge>
-
-            {/* Lifecycle Horizon */}
             {card.lifecycle_horizon && (
-              <Badge variant="secondary" className="text-[10px] uppercase font-mono tracking-wider px-1.5 py-0.5 h-5">
+              <Badge variant="secondary" className="text-[10px] uppercase font-mono tracking-wider h-5">
                 {card.lifecycle_horizon}
               </Badge>
             )}
           </div>
 
-          {/* Consensus Delta Badge */}
           {consensusDelta && getConsensusBadge(consensusDelta)}
         </div>
 
-        {/* Normalized Editorial Headline: Newsreader serif, 2 lines guaranteed height */}
-        <CardTitle className="font-serif font-bold text-[16px] sm:text-[17px] leading-snug tracking-tight text-foreground group-hover:text-primary transition-colors line-clamp-2 h-[2.75rem] flex items-start pt-0.5">
+        {/* Editorial Headline */}
+        <CardTitle className="font-serif font-bold text-[16px] sm:text-[17px] leading-snug tracking-tight text-foreground line-clamp-2 pt-0.5 group-hover:text-primary transition-colors">
           {headline}
         </CardTitle>
       </CardHeader>
 
-      {/* Card Body: Standardized Key Takeaways and Attribution */}
-      <CardContent className="px-4 sm:px-5 pb-3.5 pt-0 flex-1 flex flex-col justify-between">
-        {/* Bullets with consistent row bounds & pixel-perfect baseline dot */}
-        <div className="min-h-[5.5rem] flex flex-col justify-start">
-          {takeaways.length > 0 && (
-            <ul className="space-y-2">
-              {takeaways.slice(0, 3).map((pt, idx) => (
-                <li key={idx} className="text-xs text-muted-foreground leading-relaxed flex items-start gap-2.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary/85 shrink-0 mt-[5px]" />
-                  <span className="line-clamp-2">{pt}</span>
-                </li>
-              ))}
-            </ul>
-          )}
+      {/* Content: Mode 1 Quick Read Takeaways & Source */}
+      <CardContent className="px-4 sm:px-5 pb-4 pt-0 space-y-3 flex-1 flex flex-col justify-between">
+        <div className="space-y-2">
+          {takeaways.slice(0, 3).map((point, idx) => (
+            <div key={idx} className="text-xs sm:text-[13px] text-muted-foreground leading-relaxed flex items-start gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-primary/85 shrink-0 mt-[5px]" />
+              <span className="line-clamp-2">{point}</span>
+            </div>
+          ))}
         </div>
 
-        {/* Lead Source attribution line with WCAG touch target */}
-        <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-2.5 border-t border-border/40 mt-3 min-h-[1.75rem]">
+        {/* Metadata: Lead Author and Direct Source Link */}
+        <div className="flex items-center justify-between text-xs text-muted-foreground pt-2.5 border-t border-border/50 mt-2 gap-2 flex-wrap">
           {card.lead_author ? (
-            <span className="flex items-center gap-1.5 truncate max-w-[210px]">
-              <User className="w-3 h-3 shrink-0 opacity-70" />
-              <span className="truncate">
+            <span className="flex items-center gap-1.5 truncate max-w-[170px] sm:max-w-[200px]">
+              <User className="w-3.5 h-3.5 shrink-0 opacity-70" />
+              <span className="truncate text-[11px]">
                 By <strong className="text-foreground/90 font-medium">{card.lead_author}</strong>
               </span>
             </span>
@@ -207,7 +177,10 @@ export const CardItem: React.FC<CardItemProps> = ({
           <Button
             variant="default"
             size="sm"
-            onClick={(e) => onOpenDeepAnalysis(card, e)}
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenDeepAnalysis(card, e);
+            }}
             className="h-7 text-xs px-2.5 gap-1.5 cursor-pointer shadow-xs"
             title="Read Deep Analytical Dossier"
           >
