@@ -39,20 +39,20 @@ export const CardItem: React.FC<CardItemProps> = ({
     const lower = delta.toLowerCase();
     if (lower.includes('celebration') || lower.includes('positive')) {
       return (
-        <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 capitalize text-[10px] shrink-0">
+        <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 capitalize text-[10px] shrink-0 font-medium">
           {delta}
         </Badge>
       );
     }
     if (lower.includes('backlash') || lower.includes('divided')) {
       return (
-        <Badge variant="outline" className="border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 capitalize text-[10px] shrink-0">
+        <Badge variant="outline" className="border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 capitalize text-[10px] shrink-0 font-medium">
           {delta}
         </Badge>
       );
     }
     return (
-      <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 capitalize text-[10px] shrink-0">
+      <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 capitalize text-[10px] shrink-0 font-medium">
         {delta}
       </Badge>
     );
@@ -64,7 +64,7 @@ export const CardItem: React.FC<CardItemProps> = ({
       className="group relative flex flex-col h-full transition-all duration-200 hover:shadow-lg hover:border-primary/40 cursor-pointer overflow-hidden text-left rounded-xl border border-border/80 bg-card"
     >
       {/* Card Header: Rank, Archetype, Status tags */}
-      <CardHeader className="p-4 sm:p-5 pb-3 space-y-2.5 shrink-0">
+      <CardHeader className="p-4 sm:p-5 pb-2.5 space-y-2.5 shrink-0">
         <div className="flex items-center justify-between gap-2 min-h-[1.75rem]">
           <div className="flex items-center gap-1.5 flex-wrap">
             {/* Rank */}
@@ -89,29 +89,32 @@ export const CardItem: React.FC<CardItemProps> = ({
           {consensusDelta && getConsensusBadge(consensusDelta)}
         </div>
 
-        {/* Normalized Headline with uniform 2-line baseline height */}
-        <CardTitle className="text-sm sm:text-base font-semibold leading-snug tracking-tight text-foreground group-hover:text-primary transition-colors line-clamp-2 min-h-[2.6rem] flex items-center">
+        {/* Normalized Headline: Aligns to top, 2 lines guaranteed height */}
+        <CardTitle className="text-sm sm:text-[15px] font-semibold leading-snug tracking-tight text-foreground group-hover:text-primary transition-colors line-clamp-2 h-[2.75rem] flex items-start pt-0.5">
           {headline}
         </CardTitle>
       </CardHeader>
 
-      {/* Card Body: Key Takeaways with flex-1 expansion */}
-      <CardContent className="px-4 sm:px-5 pb-3 pt-0 flex-1 flex flex-col justify-between space-y-3">
-        {takeaways.length > 0 && (
-          <ul className="space-y-2 flex-1">
-            {takeaways.slice(0, 3).map((pt, idx) => (
-              <li key={idx} className="text-xs text-muted-foreground leading-relaxed flex items-start gap-2">
-                <span className="text-primary font-bold shrink-0 leading-tight mt-0.5">•</span>
-                <span className="line-clamp-2">{pt}</span>
-              </li>
-            ))}
-          </ul>
-        )}
+      {/* Card Body: Standardized Key Takeaways and Attribution */}
+      <CardContent className="px-4 sm:px-5 pb-3.5 pt-0 flex-1 flex flex-col justify-between">
+        {/* Bullets with consistent row bounds */}
+        <div className="min-h-[5.5rem] flex flex-col justify-start">
+          {takeaways.length > 0 && (
+            <ul className="space-y-2">
+              {takeaways.slice(0, 3).map((pt, idx) => (
+                <li key={idx} className="text-xs text-muted-foreground leading-relaxed flex items-start gap-2">
+                  <span className="text-primary font-bold shrink-0 leading-tight mt-0.5">•</span>
+                  <span className="line-clamp-2">{pt}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
 
-        {/* Lead Source attribution with uniform height & bottom border */}
-        <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-2.5 border-t border-border/40 mt-auto min-h-[1.75rem]">
+        {/* Lead Source attribution line */}
+        <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-2.5 border-t border-border/40 mt-3 min-h-[1.75rem]">
           {card.lead_author ? (
-            <span className="flex items-center gap-1.5 truncate max-w-[200px]">
+            <span className="flex items-center gap-1.5 truncate max-w-[210px]">
               <User className="w-3 h-3 shrink-0 opacity-70" />
               <span className="truncate">{card.lead_author}</span>
             </span>
@@ -135,7 +138,7 @@ export const CardItem: React.FC<CardItemProps> = ({
       </CardContent>
 
       {/* Card Footer: Metrics & Actions consistently anchored */}
-      <CardFooter className="px-4 py-2.5 sm:px-5 sm:py-3 flex items-center justify-between gap-2 bg-muted/20 border-t border-border/80 shrink-0 mt-auto">
+      <CardFooter className="px-4 py-2.5 sm:px-5 sm:py-3 flex items-center justify-between gap-2 bg-muted/20 border-t border-border/70 shrink-0 mt-auto">
         {/* Signal Metrics */}
         <div className="flex items-center gap-3 text-xs text-muted-foreground">
           {metrics?.cultural_heat_score !== undefined && (
@@ -173,16 +176,18 @@ export const CardItem: React.FC<CardItemProps> = ({
               e.stopPropagation();
               onOpenCard(card, index);
             }}
-            className="h-7 text-xs px-2 sm:px-2.5 gap-1 sm:gap-1.5 cursor-pointer"
+            className="h-7 text-xs px-2.5 gap-1.5 cursor-pointer hover:bg-muted"
+            title="Open Card Spotlight"
           >
             <Maximize2 className="w-3 h-3" />
-            <span className="hidden xs:inline sm:inline">Center</span>
+            <span className="hidden xs:inline">Spotlight</span>
           </Button>
           <Button
             variant="default"
             size="sm"
             onClick={(e) => onOpenDeepAnalysis(card, e)}
-            className="h-7 text-xs px-2 sm:px-2.5 gap-1 sm:gap-1.5 cursor-pointer shadow-xs"
+            className="h-7 text-xs px-2.5 gap-1.5 cursor-pointer shadow-xs"
+            title="Read Deep Analytical Dossier"
           >
             <FileSearch className="w-3 h-3" />
             <span>Analysis</span>
