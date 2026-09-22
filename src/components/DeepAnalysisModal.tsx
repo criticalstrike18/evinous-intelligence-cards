@@ -59,7 +59,7 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
       />
 
       {/* Modal Container formatted as a Longform Editorial Article */}
-      <div className="relative z-10 w-full max-w-4xl h-[94vh] flex flex-col rounded-2xl bg-card border border-border shadow-2xl overflow-hidden my-auto text-left">
+      <div className="relative z-10 w-full max-w-4xl h-[94vh] flex flex-col rounded-2xl bg-card border border-border shadow-2xl overflow-hidden my-auto text-left font-sans">
         {/* Sticky Article Navigation & Actions Bar */}
         <header className="px-4 sm:px-8 py-3.5 border-b border-border bg-card/95 backdrop-blur-md flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
@@ -123,7 +123,8 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
                 </span>
               </div>
 
-              <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-foreground leading-[1.2]">
+              {/* Editorial Serif Headline */}
+              <h1 className="text-2xl sm:text-3xl md:text-4xl font-serif font-bold tracking-tight text-foreground leading-[1.25]">
                 {headline}
               </h1>
 
@@ -151,7 +152,7 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
                     </span>
                   )}
                   {metrics?.audience_interest_pct !== undefined && (
-                    <span className="flex items-center gap-1 font-medium text-foreground bg-blue-500/10 text-blue-600 dark:text-blue-400 px-2.5 py-1 rounded-full">
+                    <span className="flex items-center gap-1 font-medium font-mono text-foreground bg-blue-500/10 text-blue-600 dark:text-blue-400 px-2.5 py-1 rounded-full">
                       <TrendingUp className="w-3.5 h-3.5" />
                       <span>{metrics.audience_interest_pct}% Interest</span>
                     </span>
@@ -178,7 +179,7 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
               </div>
             </section>
 
-            {/* 3. Section: Strategic Context & Macro Horizon */}
+            {/* 3. Section: Strategic Context & Macro Horizon (Editorial Serif Body) */}
             {dossier?.strategic_context && (
               <section className="space-y-3">
                 <div className="flex items-center gap-2 text-foreground font-bold text-lg tracking-tight">
@@ -186,7 +187,7 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
                   <h2>I. Strategic Context & Industry Horizon</h2>
                 </div>
                 <div className="prose prose-zinc dark:prose-invert max-w-none">
-                  <p className="text-sm sm:text-base text-foreground/85 leading-relaxed font-serif sm:font-sans">
+                  <p className="text-base sm:text-lg text-foreground/90 leading-relaxed font-serif">
                     {dossier.strategic_context}
                   </p>
                 </div>
@@ -305,11 +306,11 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
             <div className="pt-6 border-t border-border/80 space-y-4">
               <div className="flex items-center justify-between text-xs text-muted-foreground flex-wrap gap-3">
                 <div className="flex items-center gap-4">
-                  <span className="flex items-center gap-1.5">
+                  <span className="flex items-center gap-1.5 font-mono">
                     <Layers className="w-4 h-4 text-muted-foreground" />
                     <span><strong>{card.total_cluster_items ?? 1}</strong> sources cross-referenced</span>
                   </span>
-                  <span className="flex items-center gap-1.5">
+                  <span className="flex items-center gap-1.5 font-mono">
                     <MessageSquare className="w-4 h-4 text-muted-foreground" />
                     <span><strong>{card.total_cluster_comments ?? 0}</strong> comments parsed</span>
                   </span>

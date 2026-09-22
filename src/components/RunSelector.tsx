@@ -162,7 +162,7 @@ export const RunSelector: React.FC<RunSelectorProps> = ({
           </div>
         </div>
 
-        {/* Right: Switch Run Dropdown */}
+        {/* Right: Switch Run Dropdown (Clean, minimalist list without tag boxes) */}
         <div className="shrink-0 self-start sm:self-center w-full sm:w-auto">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -182,7 +182,6 @@ export const RunSelector: React.FC<RunSelectorProps> = ({
               <DropdownMenuSeparator />
               {runs.map((r) => {
                 const isSelected = r.id === activeRun.id;
-                const rLabels = r.labels || [];
                 return (
                   <DropdownMenuItem
                     key={r.id}
@@ -197,20 +196,11 @@ export const RunSelector: React.FC<RunSelectorProps> = ({
                         {isSelected && <Check className="w-3.5 h-3.5 text-primary shrink-0" />}
                       </div>
                       
-                      {/* Subtitle with labels */}
-                      <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5 flex-wrap">
-                        <span>{r.card_count} cards</span>
+                      {/* Subtitle: clean card count & timestamp */}
+                      <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5">
+                        <span className="font-mono">{r.card_count} {r.card_count === 1 ? 'card' : 'cards'}</span>
                         <span>•</span>
                         <span>{formatDate(r.uploaded_at)}</span>
-                        {rLabels.length > 0 && (
-                          <div className="flex items-center gap-1">
-                            {rLabels.map((l) => (
-                              <span key={l} className="px-1 py-0 rounded bg-muted text-[9px] font-mono">
-                                #{l}
-                              </span>
-                            ))}
-                          </div>
-                        )}
                       </div>
                     </div>
                   </DropdownMenuItem>
