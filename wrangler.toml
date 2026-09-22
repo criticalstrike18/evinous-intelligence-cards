@@ -5,4 +5,4 @@ compatibility_date = "2024-09-22"
 [[d1_databases]]
 binding = "DB"
 database_name = "evinous-intelligence-db"
-database_id = "YOUR_D1_DATABASE_ID"
+database_id = "307ed254-d9f9-4565-b634-7b10e5d37233"
