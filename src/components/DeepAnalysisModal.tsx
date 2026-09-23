@@ -12,8 +12,10 @@ import {
   User,
   Layers,
   MessageSquare,
+  Sparkles,
+  Radar,
 } from 'lucide-react';
-import type { IntelligenceCard } from '../types/card';
+import type { IntelligenceCard, SignalToWatchItem } from '../types/card';
 import { getCardCategory, getCardKeywords } from '../lib/database';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
@@ -46,11 +48,26 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
   const dossier = card.mode_2_deep_analytical_dossier;
   const triad = dossier?.perspective_triad;
   const metrics = card.frontend_serving_metrics;
-  const takeaways = dossier?.key_takeaways || card.mode_1_quick_read?.key_takeaways || [];
+  const takeaways =
+    dossier?.executive_takeaways ||
+    dossier?.key_takeaways ||
+    card.mode_1_quick_read?.executive_takeaways ||
+    card.mode_1_quick_read?.key_takeaways ||
+    [];
   const categoryLabel = getCardCategory(card);
   const consensusDelta = metrics?.consensus_delta?.replace(/_/g, ' ') || null;
   const headline = dossier?.headline || card.canonical_headline || 'Intelligence Item';
   const keywords = getCardKeywords(card);
+  const downstreamImpact = dossier?.downstream_impact_assessment || dossier?.downstream_impact;
+
+  // Check if Julian Shapiro 4-section narrative essay format is present
+  const hasNarrativeSections = Boolean(
+    dossier?.section_1_narrative_hook ||
+    dossier?.section_2_industry_calculus ||
+    dossier?.section_3_ground_floor_sentiment ||
+    dossier?.section_4_bottom_line ||
+    dossier?.section_4_signals_to_watch
+  );
 
   // Calibrated semantic consensus badge scaling across themes
   const getConsensusBadge = (delta: string) => {
@@ -135,7 +152,7 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
 
         {/* Scrollable Article Body */}
         <ScrollArea className="flex-1">
-          <article className="max-w-3xl mx-auto px-5 sm:px-10 py-8 sm:py-12 space-y-10">
+          <article className="max-w-3xl mx-auto px-4 sm:px-10 py-6 sm:py-10 space-y-8 sm:space-y-10">
             
             {/* 1. Article Header Section */}
             <div className="space-y-4">
@@ -220,155 +237,259 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
             </div>
 
             {/* 2. Executive Key Takeaways (Lead Summary Box) */}
-            <section className="space-y-4">
-              <div className="p-6 rounded-xl bg-muted/40 border border-border/80 space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider font-mono text-primary flex items-center gap-2">
-                  <span className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />
-                  Executive Takeaway Summary
-                </h3>
-                <ul className="space-y-3">
-                  {takeaways.map((pt, idx) => (
-                    <li key={idx} className="text-sm sm:text-base text-foreground/90 leading-relaxed flex items-start gap-3">
-                      <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0 mt-2" />
-                      <span>{pt}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </section>
-
-            {/* 3. Section: Strategic Context & Macro Horizon (Editorial Serif Body) */}
-            {dossier?.strategic_context && (
-              <section className="space-y-3">
-                <div className="flex items-center gap-2.5">
-                  <Compass className="w-5 h-5 text-primary shrink-0" />
-                  <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                    I. Strategic Context &amp; Macro Horizon
-                  </h2>
-                </div>
-                <div className="prose prose-neutral dark:prose-invert max-w-none">
-                  <p className="text-base sm:text-lg text-foreground/90 leading-relaxed font-serif whitespace-pre-line">
-                    {dossier.strategic_context}
-                  </p>
+            {takeaways.length > 0 && (
+              <section className="space-y-4">
+                <div className="p-5 sm:p-6 rounded-xl bg-muted/40 border border-border/80 space-y-3">
+                  <h3 className="text-xs font-bold uppercase tracking-wider font-mono text-primary flex items-center gap-2">
+                    <span className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />
+                    Executive Takeaway Summary
+                  </h3>
+                  <ul className="space-y-3">
+                    {takeaways.map((pt, idx) => (
+                      <li key={idx} className="text-sm sm:text-base text-foreground/90 leading-relaxed flex items-start gap-3">
+                        <span className="w-1.5 h-1.5 rounded-[1.5px] bg-primary/85 rotate-45 ring-2 ring-primary/20 shrink-0 mt-2" />
+                        <span>{pt}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               </section>
             )}
 
-            <Separator className="my-8" />
+            {/* 3. Julian Shapiro 4-Section Narrative Architecture */}
+            {hasNarrativeSections ? (
+              <div className="space-y-8 sm:space-y-10">
+                {/* Section 1: Narrative Hook */}
+                {dossier?.section_1_narrative_hook && (
+                  <section className="space-y-3">
+                    <div className="flex items-center gap-2.5">
+                      <Sparkles className="w-5 h-5 text-primary shrink-0" />
+                      <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                        I. Narrative Hook &amp; Cultural Anomaly
+                      </h2>
+                    </div>
+                    <div className="prose prose-neutral dark:prose-invert max-w-none">
+                      <p className="text-base sm:text-lg text-foreground/90 leading-relaxed font-serif whitespace-pre-line">
+                        {dossier.section_1_narrative_hook}
+                      </p>
+                    </div>
+                  </section>
+                )}
+
+                {/* Section 2: Industry Calculus */}
+                {dossier?.section_2_industry_calculus && (
+                  <section className="space-y-3">
+                    <div className="flex items-center gap-2.5">
+                      <ShieldCheck className="w-5 h-5 text-primary shrink-0" />
+                      <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                        II. Industry Calculus &amp; Business Mechanics
+                      </h2>
+                    </div>
+                    <div className="prose prose-neutral dark:prose-invert max-w-none">
+                      <p className="text-base sm:text-lg text-foreground/90 leading-relaxed font-serif whitespace-pre-line">
+                        {dossier.section_2_industry_calculus}
+                      </p>
+                    </div>
+                  </section>
+                )}
+
+                {/* Section 3: Ground Floor Sentiment */}
+                {dossier?.section_3_ground_floor_sentiment && (
+                  <section className="space-y-3">
+                    <div className="flex items-center gap-2.5">
+                      <Users className="w-5 h-5 text-primary shrink-0" />
+                      <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                        III. Ground-Floor Sentiment &amp; Audience Pulse
+                      </h2>
+                    </div>
+                    <div className="prose prose-neutral dark:prose-invert max-w-none">
+                      <p className="text-base sm:text-lg text-foreground/90 leading-relaxed font-serif whitespace-pre-line">
+                        {dossier.section_3_ground_floor_sentiment}
+                      </p>
+                    </div>
+                  </section>
+                )}
+
+                {/* Section 4: Bottom Line & Signals to Watch */}
+                {(dossier?.section_4_signals_to_watch || dossier?.section_4_bottom_line) && (
+                  <section className="space-y-4">
+                    <div className="flex items-center gap-2.5">
+                      <Radar className="w-5 h-5 text-primary shrink-0" />
+                      <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                        IV. Strategic Trajectory &amp; Signals to Watch
+                      </h2>
+                    </div>
+
+                    {/* Structured Signals List */}
+                    {dossier?.section_4_signals_to_watch && dossier.section_4_signals_to_watch.length > 0 ? (
+                      <div className="grid grid-cols-1 gap-3.5">
+                        {dossier.section_4_signals_to_watch.map((sig, idx) => {
+                          const isObj = typeof sig === 'object' && sig !== null;
+                          const tag = isObj ? (sig as SignalToWatchItem).tag : null;
+                          const text = isObj ? (sig as SignalToWatchItem).text : String(sig);
+                          return (
+                            <div key={idx} className="p-4 rounded-xl border border-border/80 bg-muted/20 space-y-1.5">
+                              {tag && (
+                                <Badge variant="secondary" className="font-mono text-[11px] font-semibold tracking-wider px-2 py-0.5 mb-1 bg-primary/10 text-primary border-primary/20">
+                                  {tag}
+                                </Badge>
+                              )}
+                              <p className="text-sm sm:text-base text-foreground/90 leading-relaxed">
+                                {text}
+                              </p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : Array.isArray(dossier?.section_4_bottom_line) ? (
+                      <ul className="space-y-3">
+                        {dossier.section_4_bottom_line.map((item, idx) => (
+                          <li key={idx} className="text-sm sm:text-base text-foreground/90 leading-relaxed flex items-start gap-3">
+                            <span className="w-1.5 h-1.5 rounded-[1.5px] bg-primary/85 rotate-45 ring-2 ring-primary/20 shrink-0 mt-2" />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : typeof dossier?.section_4_bottom_line === 'string' ? (
+                      <p className="text-base sm:text-lg text-foreground/90 leading-relaxed font-serif whitespace-pre-line">
+                        {dossier.section_4_bottom_line}
+                      </p>
+                    ) : null}
+                  </section>
+                )}
+              </div>
+            ) : (
+              /* Fallback Standard Strategic Context if narrative sections not defined */
+              dossier?.strategic_context && (
+                <section className="space-y-3">
+                  <div className="flex items-center gap-2.5">
+                    <Compass className="w-5 h-5 text-primary shrink-0" />
+                    <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                      I. Strategic Context &amp; Macro Horizon
+                    </h2>
+                  </div>
+                  <div className="prose prose-neutral dark:prose-invert max-w-none">
+                    <p className="text-base sm:text-lg text-foreground/90 leading-relaxed font-serif whitespace-pre-line">
+                      {dossier.strategic_context}
+                    </p>
+                  </div>
+                </section>
+              )
+            )}
 
             {/* 4. Section: Perspective Triad (Structured Editorial Analysis) */}
-            <section className="space-y-6">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2.5">
-                  <Layers className="w-5 h-5 text-primary shrink-0" />
-                  <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                    II. Cross-Platform Perspective Triad
-                  </h2>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Rigorous comparison of verified trade reporting, expert insider analysis, and public reaction.
-                </p>
-              </div>
-
-              {/* Trade Anchor */}
-              <div className="p-5 rounded-xl border border-border bg-card space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-primary" />
-                    <h3 className="font-serif font-bold text-base text-foreground tracking-tight">
-                      The Trade Anchor
-                    </h3>
+            {triad && (triad.trade_anchor?.length || triad.expert_insider?.length || triad.public_practitioner?.length) ? (
+              <>
+                <Separator className="my-8" />
+                <section className="space-y-6">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2.5">
+                      <Layers className="w-5 h-5 text-primary shrink-0" />
+                      <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                        Cross-Platform Perspective Triad
+                      </h2>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Rigorous comparison of verified trade reporting, expert insider analysis, and public reaction.
+                    </p>
                   </div>
-                  <Badge variant="outline" className="text-[10px] uppercase font-mono tracking-wider">
-                    Verified Industry Facts
-                  </Badge>
-                </div>
-                <div className="space-y-2 text-xs sm:text-sm text-foreground/90">
-                  {triad?.trade_anchor && triad.trade_anchor.length > 0 ? (
-                    triad.trade_anchor.map((item, idx) => (
-                      <div key={idx} className="flex items-start gap-2.5 leading-relaxed">
-                        <span className="text-primary font-bold shrink-0 mt-0.5">—</span>
-                        <span>{item}</span>
-                      </div>
-                    ))
-                  ) : (
-                    <p className="text-muted-foreground italic">No trade anchor records available.</p>
-                  )}
-                </div>
-              </div>
 
-              {/* Expert Insider */}
-              <div className="p-5 rounded-xl border border-border bg-card space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <TrendingUp className="w-4 h-4 text-violet-600 dark:text-violet-400" />
-                    <h3 className="font-serif font-bold text-base text-violet-700 dark:text-violet-300 tracking-tight">
-                      Expert &amp; Industry Insider Perspective
-                    </h3>
+                  {/* Trade Anchor */}
+                  {triad.trade_anchor && triad.trade_anchor.length > 0 && (
+                    <div className="p-5 rounded-xl border border-border bg-card space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <ShieldCheck className="w-4 h-4 text-primary" />
+                          <h3 className="font-serif font-bold text-base text-foreground tracking-tight">
+                            The Trade Anchor
+                          </h3>
+                        </div>
+                        <Badge variant="outline" className="text-[10px] uppercase font-mono tracking-wider">
+                          Verified Industry Facts
+                        </Badge>
+                      </div>
+                      <div className="space-y-2 text-xs sm:text-sm text-foreground/90">
+                        {triad.trade_anchor.map((item, idx) => (
+                          <div key={idx} className="flex items-start gap-2.5 leading-relaxed">
+                            <span className="text-primary font-bold shrink-0 mt-0.5">—</span>
+                            <span>{item}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Expert Insider */}
+                  {triad.expert_insider && triad.expert_insider.length > 0 && (
+                    <div className="p-5 rounded-xl border border-border bg-card space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <TrendingUp className="w-4 h-4 text-violet-600 dark:text-violet-400" />
+                          <h3 className="font-serif font-bold text-base text-violet-700 dark:text-violet-300 tracking-tight">
+                            Expert &amp; Industry Insider Perspective
+                          </h3>
+                        </div>
+                        <Badge variant="outline" className="text-[10px] uppercase font-mono tracking-wider text-violet-500 border-violet-500/30">
+                          Analytical Forecast
+                        </Badge>
+                      </div>
+                      <div className="space-y-2 text-xs sm:text-sm text-foreground/90">
+                        {triad.expert_insider.map((item, idx) => (
+                          <div key={idx} className="flex items-start gap-2.5 leading-relaxed">
+                            <span className="text-violet-600 dark:text-violet-400 font-bold shrink-0 mt-0.5">—</span>
+                            <span>{item}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Public Practitioner */}
+                  {triad.public_practitioner && triad.public_practitioner.length > 0 && (
+                    <div className="p-5 rounded-xl border border-border bg-card space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Users className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                          <h3 className="font-serif font-bold text-base text-blue-700 dark:text-blue-300 tracking-tight">
+                            Public &amp; Community Practitioner Sentiment
+                          </h3>
+                        </div>
+                        <Badge variant="outline" className="text-[10px] uppercase font-mono tracking-wider text-blue-500 border-blue-500/30">
+                          Cultural Pulse
+                        </Badge>
+                      </div>
+                      <div className="space-y-2 text-xs sm:text-sm text-foreground/90">
+                        {triad.public_practitioner.map((item, idx) => (
+                          <div key={idx} className="flex items-start gap-2.5 leading-relaxed">
+                            <span className="text-blue-600 dark:text-blue-400 font-bold shrink-0 mt-0.5">—</span>
+                            <span>{item}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </section>
+              </>
+            ) : null}
+
+            {/* 5. Section: Downstream Impact & Cultural Trajectory (if not using 4-section architecture) */}
+            {!hasNarrativeSections && downstreamImpact && (
+              <>
+                <Separator className="my-8" />
+                <section className="space-y-3 pb-8">
+                  <div className="flex items-center gap-2.5">
+                    <Target className="w-5 h-5 text-primary shrink-0" />
+                    <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                      Downstream Impact &amp; Second-Order Effects
+                    </h2>
                   </div>
-                  <Badge variant="outline" className="text-[10px] uppercase font-mono tracking-wider text-violet-500 border-violet-500/30">
-                    Analytical Forecast
-                  </Badge>
-                </div>
-                <div className="space-y-2 text-xs sm:text-sm text-foreground/90">
-                  {triad?.expert_insider && triad.expert_insider.length > 0 ? (
-                    triad.expert_insider.map((item, idx) => (
-                      <div key={idx} className="flex items-start gap-2.5 leading-relaxed">
-                        <span className="text-violet-600 dark:text-violet-400 font-bold shrink-0 mt-0.5">—</span>
-                        <span>{item}</span>
-                      </div>
-                    ))
-                  ) : (
-                    <p className="text-muted-foreground italic">No expert insider perspective available.</p>
-                  )}
-                </div>
-              </div>
-
-              {/* Public Practitioner */}
-              <div className="p-5 rounded-xl border border-border bg-card space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Users className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                    <h3 className="font-serif font-bold text-base text-blue-700 dark:text-blue-300 tracking-tight">
-                      Public &amp; Community Practitioner Sentiment
-                    </h3>
+                  <div className="prose prose-neutral dark:prose-invert max-w-none">
+                    <p className="text-base sm:text-lg text-foreground/90 leading-relaxed font-serif whitespace-pre-line">
+                      {downstreamImpact}
+                    </p>
                   </div>
-                  <Badge variant="outline" className="text-[10px] uppercase font-mono tracking-wider text-blue-500 border-blue-500/30">
-                    Cultural Pulse
-                  </Badge>
-                </div>
-                <div className="space-y-2 text-xs sm:text-sm text-foreground/90">
-                  {triad?.public_practitioner && triad.public_practitioner.length > 0 ? (
-                    triad.public_practitioner.map((item, idx) => (
-                      <div key={idx} className="flex items-start gap-2.5 leading-relaxed">
-                        <span className="text-blue-600 dark:text-blue-400 font-bold shrink-0 mt-0.5">—</span>
-                        <span>{item}</span>
-                      </div>
-                    ))
-                  ) : (
-                    <p className="text-muted-foreground italic">No public reaction data available.</p>
-                  )}
-                </div>
-              </div>
-            </section>
-
-            <Separator className="my-8" />
-
-            {/* 5. Section: Downstream Impact & Cultural Trajectory */}
-            {dossier?.downstream_impact && (
-              <section className="space-y-3 pb-8">
-                <div className="flex items-center gap-2.5">
-                  <Target className="w-5 h-5 text-primary shrink-0" />
-                  <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                    III. Downstream Impact &amp; Second-Order Effects
-                  </h2>
-                </div>
-                <div className="prose prose-neutral dark:prose-invert max-w-none">
-                  <p className="text-base sm:text-lg text-foreground/90 leading-relaxed font-serif whitespace-pre-line">
-                    {dossier.downstream_impact}
-                  </p>
-                </div>
-              </section>
+                </section>
+              </>
             )}
 
             {/* End of Dossier Sign-off */}

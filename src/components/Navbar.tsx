@@ -1,27 +1,27 @@
 import React from 'react';
-import { Layers, Sun, Moon, UploadCloud } from 'lucide-react';
+import { Layers, UploadCloud, Sun, Moon } from 'lucide-react';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 
 interface NavbarProps {
-  theme: 'dark' | 'light';
-  toggleTheme: () => void;
   onOpenUpload: () => void;
   runCount: number;
+  theme: 'light' | 'dark';
+  toggleTheme: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
-  theme,
-  toggleTheme,
   onOpenUpload,
   runCount,
+  theme,
+  toggleTheme,
 }) => {
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border/70 bg-background/85 backdrop-blur-md transition-colors font-sans select-none">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+    <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-background/95 backdrop-blur-md transition-colors supports-backdrop-filter:bg-background/80">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
         {/* Brand Container */}
         <div className="flex items-center gap-3 min-w-0">
-          <div className="relative flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-b from-foreground/10 to-foreground/5 border border-foreground/15 shadow-2xs text-foreground shrink-0 group transition-all">
+          <div className="h-8 w-8 rounded-lg bg-primary/10 border border-border/80 flex items-center justify-center shrink-0">
             <Layers className="w-4 h-4 text-foreground/90 transition-transform group-hover:scale-105" />
           </div>
           <div className="min-w-0">
@@ -35,7 +35,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               </span>
               <Badge
                 variant="outline"
-                className="font-mono text-[9px] uppercase tracking-wider px-1.5 py-0 text-muted-foreground/80 border-border/80 bg-muted/30 hidden sm:inline-flex"
+                className="font-mono text-[9px] uppercase tracking-wider px-1.5 py-0 text-muted-foreground/80 border-border/80 bg-muted/30 hidden sm:inline-flex -translate-y-[1.5px]"
               >
                 D1 Edge
               </Badge>
@@ -63,22 +63,22 @@ export const Navbar: React.FC<NavbarProps> = ({
             </span>
           </div>
 
-          {/* Upload Run CTA */}
+          {/* Upload Run CTA standardized to h-8 scale */}
           <Button
             onClick={onOpenUpload}
             size="sm"
-            className="h-8.5 px-3 text-xs font-medium gap-1.5 rounded-lg cursor-pointer shadow-xs transition-all hover:shadow-sm"
+            className="h-8 px-3 text-xs font-medium gap-1.5 rounded-lg cursor-pointer shadow-xs transition-all hover:shadow-sm"
           >
             <UploadCloud className="w-3.5 h-3.5" />
             <span>Upload Run</span>
           </Button>
 
-          {/* Theme Toggle Button */}
+          {/* Theme Toggle Button standardized to h-8 scale */}
           <Button
             onClick={toggleTheme}
             variant="ghost"
             size="icon"
-            className="h-8.5 w-8.5 rounded-lg border border-border/60 bg-muted/20 hover:bg-muted/60 text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+            className="h-8 w-8 rounded-lg border border-border/60 bg-muted/20 hover:bg-muted/60 text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
             aria-label="Toggle theme"
             title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
           >

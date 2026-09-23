@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { PlayCircle, Clock, ChevronDown, Check, FileText, Tag, Plus, X } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { PlayCircle, Clock, ChevronDown, Check, FileText, Tag } from 'lucide-react';
 import type { RunRecord } from '../types/card';
+import { sortRunsLatestFirst } from '../lib/database';
 import { Card } from './ui/card';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
@@ -20,57 +21,48 @@ interface RunSelectorProps {
   onUpdateLabels?: (runId: string, labels: string[]) => void;
 }
 
+export const formatRunDate = (isoString?: string): string => {
+  if (!isoString) return 'Recent';
+  try {
+    const d = new Date(isoString);
+    if (isNaN(d.getTime())) return isoString;
+    return d.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    });
+  } catch {
+    return isoString;
+  }
+};
+
 export const RunSelector: React.FC<RunSelectorProps> = ({
   runs,
   activeRunId,
   onSelectRun,
-  onUpdateLabels,
 }) => {
-  const activeRun = runs.find((r) => r.id === activeRunId) || runs[0];
-  const [isAddingTag, setIsAddingTag] = useState(false);
-  const [newTagInput, setNewTagInput] = useState('');
+  const sortedRuns = useMemo(() => sortRunsLatestFirst(runs), [runs]);
+  const activeRun = runs.find((r) => r.id === activeRunId) || sortedRuns[0] || runs[0];
+
+  const currentLabels = activeRun?.labels || [];
+
+  // Pick single primary version label (e.g., v4.0, v1.0, or first tag)
+  const primaryVersionLabel = useMemo(() => {
+    if (!currentLabels || currentLabels.length === 0) return null;
+    const versionTag = currentLabels.find(
+      (l) => /^v\d+(\.\d+)?$/i.test(l) || /version/i.test(l)
+    );
+    return versionTag || currentLabels[0];
+  }, [currentLabels]);
 
   if (!activeRun) return null;
-
-  const formatDate = (isoString: string) => {
-    try {
-      const d = new Date(isoString);
-      return d.toLocaleDateString(undefined, {
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-    } catch {
-      return isoString;
-    }
-  };
-
-  const currentLabels = activeRun.labels || [];
-
-  const handleAddLabel = (e: React.FormEvent) => {
-    e.preventDefault();
-    const tag = newTagInput.trim().toLowerCase();
-    if (tag && !currentLabels.includes(tag) && onUpdateLabels) {
-      const updated = [...currentLabels, tag];
-      onUpdateLabels(activeRun.id, updated);
-      setNewTagInput('');
-      setIsAddingTag(false);
-    }
-  };
-
-  const handleRemoveLabel = (tagToRemove: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (onUpdateLabels) {
-      const updated = currentLabels.filter((t) => t !== tagToRemove);
-      onUpdateLabels(activeRun.id, updated);
-    }
-  };
 
   return (
     <Card className="p-4 sm:p-5 transition-colors border-border/80 shadow-xs">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        {/* Left: Active Run Metadata & Labels */}
+        {/* Left: Active Run Metadata & Streamlined Version Label */}
         <div className="flex items-start sm:items-center gap-3.5 min-w-0">
           <div className="p-2.5 rounded-lg bg-primary/10 text-primary shrink-0 mt-0.5 sm:mt-0">
             <PlayCircle className="w-5 h-5" />
@@ -80,72 +72,29 @@ export const RunSelector: React.FC<RunSelectorProps> = ({
               <h2 className="font-semibold text-foreground text-sm sm:text-base tracking-tight truncate">
                 {activeRun.run_name}
               </h2>
+
+              {/* Number of Cards */}
               <Badge variant="secondary" className="font-mono tabular-nums text-xs px-2 py-0.5 h-5">
                 {activeRun.card_count} {activeRun.card_count === 1 ? 'card' : 'cards'}
               </Badge>
 
-              {/* Labels Badge Pill List */}
-              {currentLabels.map((lbl) => (
+              {/* Single Primary Version Label */}
+              {primaryVersionLabel && (
                 <Badge
-                  key={lbl}
                   variant="outline"
-                  className="text-[11px] px-2 py-0.5 h-5 bg-primary/5 text-primary border-primary/20 flex items-center gap-1 group font-mono"
+                  className="text-[11px] px-2 py-0.5 h-5 bg-primary/5 text-primary border-primary/20 flex items-center gap-1 font-mono"
+                  title={currentLabels.length > 1 ? `Tags: ${currentLabels.join(', ')}` : undefined}
                 >
                   <Tag className="w-2.5 h-2.5 opacity-70" />
-                  <span>{lbl}</span>
-                  {onUpdateLabels && (
-                    <button
-                      onClick={(e) => handleRemoveLabel(lbl, e)}
-                      className="opacity-50 hover:opacity-100 hover:text-destructive transition-opacity cursor-pointer ml-0.5"
-                      title={`Remove label ${lbl}`}
-                    >
-                      <X className="w-2.5 h-2.5" />
-                    </button>
-                  )}
+                  <span>{primaryVersionLabel}</span>
                 </Badge>
-              ))}
-
-              {/* Quick Add Label Button / Form */}
-              {onUpdateLabels && (
-                <>
-                  {isAddingTag ? (
-                    <form onSubmit={handleAddLabel} className="inline-flex items-center gap-1">
-                      <input
-                        type="text"
-                        autoFocus
-                        value={newTagInput}
-                        onChange={(e) => setNewTagInput(e.target.value)}
-                        placeholder="label..."
-                        className="h-5 px-1.5 py-0 text-[10px] font-mono rounded border border-input bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring w-20"
-                        onBlur={() => {
-                          if (!newTagInput.trim()) setIsAddingTag(false);
-                        }}
-                      />
-                      <button
-                        type="submit"
-                        className="text-[10px] text-primary hover:underline px-1 cursor-pointer"
-                      >
-                        Add
-                      </button>
-                    </form>
-                  ) : (
-                    <button
-                      onClick={() => setIsAddingTag(true)}
-                      className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer border border-dashed border-border rounded px-1.5 py-0.5 hover:border-primary/40 h-5"
-                      title="Add label to this run"
-                    >
-                      <Plus className="w-3 h-3" />
-                      <span>label</span>
-                    </button>
-                  )}
-                </>
               )}
             </div>
 
             <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
               <span className="flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5" />
-                {formatDate(activeRun.uploaded_at)}
+                {formatRunDate(activeRun.uploaded_at)}
               </span>
               {activeRun.source_filename && (
                 <span className="flex items-center gap-1 truncate max-w-[220px]">
@@ -162,47 +111,77 @@ export const RunSelector: React.FC<RunSelectorProps> = ({
           </div>
         </div>
 
-        {/* Right: Switch Run Dropdown (Clean, minimalist list without tag boxes) */}
+        {/* Right: Switch Run Dropdown (Arranged latest-at-the-top, with clear badges) */}
         <div className="shrink-0 self-start sm:self-center w-full sm:w-auto">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="outline"
                 size="sm"
-                className="w-full sm:w-auto justify-between gap-2 h-8 text-xs font-medium cursor-pointer rounded-lg border-border/80 hover:bg-muted/50"
+                className="w-full sm:w-auto justify-between gap-2.5 h-8 text-xs font-medium cursor-pointer rounded-lg border-border/80 hover:bg-muted/50"
+                title={`Active Run: ${activeRun.run_name} (${formatRunDate(activeRun.uploaded_at)}) • Click to switch runs`}
+                aria-label={`Active Run: ${activeRun.run_name}. Click to switch runs`}
               >
-                <span className="truncate max-w-[180px] sm:max-w-[220px]">Switch Run ({runs.length})</span>
-                <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                <div className="flex items-center gap-1.5 truncate max-w-[200px] sm:max-w-[240px]">
+                  <span className="text-muted-foreground text-[11px] font-normal">Run:</span>
+                  <span className="truncate font-semibold text-foreground">{activeRun.run_name}</span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="font-mono tabular-nums text-[10px] text-muted-foreground bg-muted/70 px-1.5 py-0.2 rounded border border-border/50">
+                    {sortedRuns.length} {sortedRuns.length === 1 ? 'run' : 'runs'}
+                  </span>
+                  <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
+                </div>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-72 sm:w-80 max-h-80 overflow-y-auto">
-              <DropdownMenuLabel className="text-xs uppercase font-mono tracking-wider text-muted-foreground">
-                Recorded Pipeline Runs
+            <DropdownMenuContent
+              align="end"
+              collisionPadding={12}
+              className="w-[calc(100vw-2rem)] max-w-sm sm:w-84 max-h-80 overflow-y-auto"
+            >
+              <DropdownMenuLabel className="text-xs text-muted-foreground font-mono uppercase tracking-wider flex items-center justify-between">
+                <span>Select Pipeline Run</span>
+                <span className="text-[10px] lowercase text-muted-foreground/70">Latest at top</span>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              {runs.map((r) => {
+              {sortedRuns.map((r, idx) => {
                 const isSelected = r.id === activeRun.id;
+                const isLatest = idx === 0;
                 return (
                   <DropdownMenuItem
                     key={r.id}
                     onClick={() => onSelectRun(r.id)}
-                    className="flex items-center justify-between p-2.5 cursor-pointer"
+                    className={`flex items-start justify-between gap-2 p-2.5 cursor-pointer rounded-md transition-colors ${
+                      isSelected ? 'bg-primary/10 text-primary font-medium' : 'hover:bg-muted'
+                    }`}
                   >
-                    <div className="flex-1 min-w-0 pr-2">
-                      <div className="flex items-center gap-2">
-                        <span className={`text-xs font-medium truncate ${isSelected ? 'text-primary font-semibold' : 'text-foreground'}`}>
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-xs truncate font-medium text-foreground">
                           {r.run_name}
                         </span>
-                        {isSelected && <Check className="w-3.5 h-3.5 text-primary shrink-0" />}
+                        {isLatest && (
+                          <span className="text-[9px] uppercase font-mono px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                            Latest
+                          </span>
+                        )}
+                        {isSelected && (
+                          <span className="text-[9px] uppercase bg-primary/20 text-primary px-1.5 py-0.2 rounded font-mono">
+                            Active
+                          </span>
+                        )}
                       </div>
-                      
-                      {/* Subtitle: clean card count & timestamp */}
                       <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5">
-                        <span className="font-mono tabular-nums">{r.card_count} {r.card_count === 1 ? 'card' : 'cards'}</span>
+                        <span className="font-mono tabular-nums">
+                          {r.card_count} {r.card_count === 1 ? 'card' : 'cards'}
+                        </span>
                         <span>•</span>
-                        <span>{formatDate(r.uploaded_at)}</span>
+                        <span>{formatRunDate(r.uploaded_at)}</span>
                       </div>
                     </div>
+                    {isSelected && (
+                      <Check className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                    )}
                   </DropdownMenuItem>
                 );
               })}

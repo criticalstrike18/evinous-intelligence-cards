@@ -90,6 +90,35 @@ export function sanitizeCards(rawCards: readonly unknown[] | unknown[]): Intelli
 }
 
 /**
+ * Sorts runs latest-first, prioritizing run numbers (e.g., Run 11 > Run 10)
+ * and sub-sorting by uploaded_at timestamp descending.
+ */
+export function sortRunsLatestFirst(runs: RunRecord[]): RunRecord[] {
+  return [...runs].sort((a, b) => {
+    const extractRunNum = (r: RunRecord) => {
+      const matchName = r.run_name?.match(/Run\s*(\d+)/i);
+      if (matchName) return parseInt(matchName[1], 10);
+      const matchId = r.id?.match(/run_(\d+)/i);
+      if (matchId) return parseInt(matchId[1], 10);
+      return null;
+    };
+
+    const numA = extractRunNum(a);
+    const numB = extractRunNum(b);
+
+    // Higher run number comes first
+    if (numA !== null && numB !== null && numA !== numB) {
+      return numB - numA;
+    }
+
+    // Fallback to uploaded_at timestamp descending
+    const timeA = new Date(a.uploaded_at).getTime() || 0;
+    const timeB = new Date(b.uploaded_at).getTime() || 0;
+    return timeB - timeA;
+  });
+}
+
+/**
  * Loads all recorded runs from local storage or cloud ingestion endpoint
  */
 export async function fetchAllRuns(): Promise<RunRecord[]> {
@@ -99,7 +128,7 @@ export async function fetchAllRuns(): Promise<RunRecord[]> {
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data) && data.length > 0) {
-        return data.map((run: RunRecord) => {
+        const formatted = data.map((run: RunRecord) => {
           const sanitizedCards = sanitizeCards(run.cards || []);
           const categoriesSet = new Set<string>();
           sanitizedCards.forEach((c) => {
@@ -111,6 +140,7 @@ export async function fetchAllRuns(): Promise<RunRecord[]> {
             categories: Array.from(categoriesSet),
           };
         }) as RunRecord[];
+        return sortRunsLatestFirst(formatted);
       }
     }
   } catch {
@@ -122,7 +152,7 @@ export async function fetchAllRuns(): Promise<RunRecord[]> {
     try {
       const parsed = JSON.parse(stored);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
+        return sortRunsLatestFirst(parsed);
       }
     } catch {
       // Fallback
@@ -137,7 +167,7 @@ export async function fetchAllRuns(): Promise<RunRecord[]> {
 export async function saveRun(run: RunRecord): Promise<void> {
   const existing = await fetchAllRuns();
   const filtered = existing.filter((r) => r.id !== run.id);
-  const updated = [run, ...filtered];
+  const updated = sortRunsLatestFirst([run, ...filtered]);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
 
   // Sync with cloud ingestion endpoint if available
@@ -158,8 +188,17 @@ export async function saveRun(run: RunRecord): Promise<void> {
  */
 export async function updateRunLabels(runId: string, labels: string[]): Promise<void> {
   const runs = await fetchAllRuns();
-  const target = runs.find((r) => r.id === runId);
-  if (!target) return;
-  target.labels = labels;
-  await saveRun(target);
+  const updated = runs.map((r) => (r.id === runId ? { ...r, labels } : r));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+
+  const apiEndpoint = import.meta.env.VITE_RUNS_API_URL || '/api/runs';
+  try {
+    await fetch(apiEndpoint, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: runId, labels }),
+    });
+  } catch {
+    // Local storage acts as offline-first backup
+  }
 }

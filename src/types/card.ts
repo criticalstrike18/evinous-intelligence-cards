@@ -13,18 +13,41 @@ export interface PerspectiveTriad {
   [key: string]: string[] | undefined;
 }
 
+export interface CoreAnalyticalTriad {
+  thesis?: string;
+  antithesis?: string;
+  synthesis?: string;
+  [key: string]: unknown;
+}
+
 export interface Mode1QuickRead {
   headline?: string;
+  executive_takeaways?: string[];
   key_takeaways?: string[];
+  consensus_delta?: string;
   [key: string]: unknown;
+}
+
+export interface SignalToWatchItem {
+  tag?: string;
+  text?: string;
 }
 
 export interface Mode2DeepAnalyticalDossier {
   headline?: string;
+  executive_takeaways?: string[];
   key_takeaways?: string[];
   perspective_triad?: PerspectiveTriad;
+  core_analytical_triad?: CoreAnalyticalTriad;
   strategic_context?: string;
   downstream_impact?: string;
+  downstream_impact_assessment?: string;
+  section_1_narrative_hook?: string;
+  section_2_industry_calculus?: string;
+  section_3_ground_floor_sentiment?: string;
+  section_4_bottom_line?: string[] | string;
+  section_4_signals_to_watch?: (SignalToWatchItem | string)[];
+  full_narrative_essay?: string;
   [key: string]: unknown;
 }
 
@@ -58,5 +81,5 @@ export interface RunRecord {
   cards: IntelligenceCard[];
   source_filename?: string;
   notes?: string;
-  labels?: string[]; // Custom tags/labels (e.g. 'production', 'v2-candidate', 'baseline', 'high-temp')
+  labels?: string[];
 }
