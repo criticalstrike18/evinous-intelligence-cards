@@ -1,3 +1,8 @@
+export interface SignalToWatchItem {
+  tag?: string;
+  text?: string;
+}
+
 export interface FrontendServingMetrics {
   cultural_heat_score?: number;
   audience_interest_pct?: number;
@@ -25,12 +30,9 @@ export interface Mode1QuickRead {
   executive_takeaways?: string[];
   key_takeaways?: string[];
   consensus_delta?: string;
+  cultural_heat_score?: number;
+  audience_interest_pct?: number;
   [key: string]: unknown;
-}
-
-export interface SignalToWatchItem {
-  tag?: string;
-  text?: string;
 }
 
 export interface Mode2DeepAnalyticalDossier {
@@ -62,6 +64,8 @@ export interface IntelligenceCard {
   lead_url?: string;
   total_cluster_items?: number;
   total_cluster_comments?: number;
+  heat_score?: number;
+  interest_pct?: number;
   frontend_serving_metrics?: FrontendServingMetrics;
   mode_1_quick_read?: Mode1QuickRead;
   mode_2_deep_analytical_dossier?: Mode2DeepAnalyticalDossier;

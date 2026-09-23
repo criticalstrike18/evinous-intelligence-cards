@@ -6,8 +6,6 @@ import {
   FileSearch,
   User,
   ExternalLink,
-  Layers,
-  MessageSquare,
 } from 'lucide-react';
 import type { IntelligenceCard } from '../types/card';
 import { getCardCategory, getCardKeywords } from '../lib/database';
@@ -36,7 +34,8 @@ export const CardItem: React.FC<CardItemProps> = ({
     'Untitled Story';
 
   const takeaways = card.mode_1_quick_read?.executive_takeaways || [];
-  const metrics = card.frontend_serving_metrics;
+  const heatScore = card.heat_score ?? card.frontend_serving_metrics?.cultural_heat_score ?? card.mode_1_quick_read?.cultural_heat_score;
+  const interestPct = card.interest_pct ?? card.frontend_serving_metrics?.audience_interest_pct ?? card.mode_1_quick_read?.audience_interest_pct;
   const keywords = getCardKeywords(card);
   const categoryLabel = getCardCategory(card);
   const consensusDelta = card.mode_1_quick_read?.consensus_delta;
@@ -129,9 +128,9 @@ export const CardItem: React.FC<CardItemProps> = ({
         )}
 
         {/* Metadata: Lead Author and Direct Source Link */}
-        <div className="flex items-center justify-between text-xs text-muted-foreground pt-2.5 border-t border-border/50 mt-2 gap-2 flex-wrap min-w-0">
+        <div className="flex items-center justify-between text-xs text-muted-foreground pt-2.5 border-t border-border/50 mt-2 gap-2 min-w-0">
           {card.lead_author ? (
-            <span className="flex items-center gap-1.5 truncate max-w-[160px] sm:max-w-[200px]">
+            <span className="flex items-center gap-1.5 truncate max-w-[160px] sm:max-w-[200px]" title={`Author: ${card.lead_author}`}>
               <User className="w-3.5 h-3.5 shrink-0 opacity-70" />
               <span className="truncate text-[11px]">
                 By <strong className="text-foreground/90 font-medium">{card.lead_author}</strong>
@@ -146,7 +145,7 @@ export const CardItem: React.FC<CardItemProps> = ({
               target="_blank"
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
-              className="inline-flex items-center justify-center gap-1.5 text-[11px] font-medium text-primary/85 hover:text-primary hover:bg-primary/10 px-2.5 h-7 sm:h-8 rounded-md border border-border/40 hover:border-primary/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 shrink-0 ml-auto cursor-pointer relative after:absolute after:-inset-2 after:content-['']"
+              className="inline-flex items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-primary hover:bg-primary/10 px-2 h-7 rounded-md border border-border/50 hover:border-primary/30 transition-colors shrink-0 ml-auto cursor-pointer"
               title="Open Source Publication"
             >
               <span>Source</span>
@@ -156,42 +155,26 @@ export const CardItem: React.FC<CardItemProps> = ({
         </div>
       </CardContent>
 
-      {/* Card Footer: Metrics & Actions consistently anchored */}
-      <CardFooter className="px-3.5 py-2.5 sm:px-5 sm:py-3 flex items-center justify-between gap-2 bg-muted/20 border-t border-border/70 shrink-0 mt-auto min-w-0">
-        {/* Signal Metrics with Tabular Numerals & Consistent Verbal Descriptors */}
-        <div className="flex items-center gap-2.5 sm:gap-3 text-xs text-muted-foreground">
-          {metrics?.cultural_heat_score !== undefined && (
-            <span className="flex items-center gap-1 font-mono tabular-nums tracking-wider font-medium text-foreground" title="Cultural Heat Score">
+      {/* Card Footer: Metrics & Actions consistently anchored on a single baseline */}
+      <CardFooter className="px-4 py-2.5 sm:px-4 sm:py-2.5 flex items-center justify-between gap-2 bg-muted/20 border-t border-border/70 shrink-0 mt-auto min-w-0">
+        {/* Signal Metrics with Tabular Numerals & Clear Icon Affordance */}
+        <div className="flex items-center gap-3 text-xs text-muted-foreground shrink-0 min-w-0">
+          {heatScore !== undefined && (
+            <span className="flex items-center gap-1 font-mono tabular-nums tracking-wider font-medium text-foreground text-xs" title="Cultural Heat Score">
               <Flame className="w-3.5 h-3.5 text-orange-500 shrink-0" />
-              <span>{Math.round(metrics.cultural_heat_score)}</span>
-              <span className="text-[11px] font-sans font-normal text-muted-foreground hidden sm:inline">Heat</span>
+              <span>{Math.round(heatScore)}</span>
             </span>
           )}
-          {metrics?.audience_interest_pct !== undefined && (
-            <span className="flex items-center gap-1 font-mono tabular-nums tracking-wider font-medium text-foreground" title="Audience Interest">
+          {interestPct !== undefined && (
+            <span className="flex items-center gap-1 font-mono tabular-nums tracking-wider font-medium text-foreground text-xs" title="Audience Interest">
               <TrendingUp className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-              <span>{metrics.audience_interest_pct}%</span>
-              <span className="text-[11px] font-sans font-normal text-muted-foreground hidden sm:inline">Interest</span>
-            </span>
-          )}
-          {card.total_cluster_items !== undefined && (
-            <span className="hidden sm:flex items-center gap-1 font-mono tabular-nums tracking-wider text-[11px]" title="Cluster Items">
-              <Layers className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-              <span>{card.total_cluster_items}</span>
-              <span className="text-[11px] font-sans font-normal text-muted-foreground hidden lg:inline">Sources</span>
-            </span>
-          )}
-          {card.total_cluster_comments !== undefined && (
-            <span className="hidden sm:flex items-center gap-1 font-mono tabular-nums tracking-wider text-[11px]" title="Comments Analyzed">
-              <MessageSquare className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-              <span>{card.total_cluster_comments}</span>
-              <span className="text-[11px] font-sans font-normal text-muted-foreground hidden lg:inline">Comments</span>
+              <span>{interestPct}%</span>
             </span>
           )}
         </div>
 
-        {/* Action Buttons standardized to h-8 button scale */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        {/* Action Buttons: Standardized scale, zero wrapping on any viewport */}
+        <div className="flex items-center gap-1.5 shrink-0">
           <Button
             variant="outline"
             size="sm"
@@ -199,11 +182,11 @@ export const CardItem: React.FC<CardItemProps> = ({
               e.stopPropagation();
               onOpenCard(card, index);
             }}
-            className="h-8 text-xs px-2 sm:px-2.5 gap-1.5 cursor-pointer hover:bg-muted"
-            title="Open Card Spotlight"
+            className="h-8 w-8 p-0 cursor-pointer hover:bg-muted text-muted-foreground hover:text-foreground shrink-0 border-border/60"
+            title="Open Card Spotlight (Focus View)"
+            aria-label="Open Card Spotlight"
           >
-            <Maximize2 className="w-3 h-3" />
-            <span className="hidden sm:inline">Spotlight</span>
+            <Maximize2 className="w-3.5 h-3.5" />
           </Button>
           <Button
             variant="default"
@@ -212,10 +195,10 @@ export const CardItem: React.FC<CardItemProps> = ({
               e.stopPropagation();
               onOpenDeepAnalysis();
             }}
-            className="h-8 text-xs px-2.5 gap-1.5 cursor-pointer shadow-xs"
+            className="h-8 text-xs px-2.5 gap-1.5 cursor-pointer shadow-xs shrink-0 font-medium"
             title="Read Deep Analytical Dossier"
           >
-            <FileSearch className="w-3 h-3" />
+            <FileSearch className="w-3.5 h-3.5" />
             <span>Analysis</span>
           </Button>
         </div>
