@@ -8,7 +8,13 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import type { IntelligenceCard } from '../types/card';
-import { getCardCategory, getCardKeywords } from '../lib/database';
+import {
+  getCardCategory,
+  getCardKeywords,
+  getCardTakeaways,
+  getCardMetrics,
+  getCardHeadline,
+} from '../lib/database';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from './ui/card';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
@@ -28,14 +34,9 @@ export const CardItem: React.FC<CardItemProps> = ({
   onOpenDeepAnalysis,
   onOpenCard = onOpenSpotlight,
 }) => {
-  const headline =
-    card.mode_1_quick_read?.headline ||
-    card.canonical_headline ||
-    'Untitled Story';
-
-  const takeaways = card.mode_1_quick_read?.executive_takeaways || [];
-  const heatScore = card.heat_score ?? card.frontend_serving_metrics?.cultural_heat_score ?? card.mode_1_quick_read?.cultural_heat_score;
-  const interestPct = card.interest_pct ?? card.frontend_serving_metrics?.audience_interest_pct ?? card.mode_1_quick_read?.audience_interest_pct;
+  const headline = getCardHeadline(card);
+  const takeaways = getCardTakeaways(card);
+  const { heatScore, interestPct } = getCardMetrics(card);
   const keywords = getCardKeywords(card);
   const categoryLabel = getCardCategory(card);
   const consensusDelta = card.mode_1_quick_read?.consensus_delta;
@@ -104,14 +105,16 @@ export const CardItem: React.FC<CardItemProps> = ({
 
       {/* Content: Mode 1 Quick Read Takeaways & Source */}
       <CardContent className="px-4 sm:px-5 pb-4 pt-0 space-y-3 flex-1 flex flex-col justify-between">
-        <div className="space-y-2">
-          {takeaways.slice(0, 3).map((point, idx) => (
-            <div key={idx} className="text-xs sm:text-[13px] text-muted-foreground leading-relaxed flex items-start gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-primary/85 shrink-0 mt-[5px]" />
-              <span className="line-clamp-2">{point}</span>
-            </div>
-          ))}
-        </div>
+        {takeaways.length > 0 && (
+          <div className="space-y-2">
+            {takeaways.slice(0, 3).map((point, idx) => (
+              <div key={idx} className="text-xs sm:text-[13px] text-muted-foreground leading-relaxed flex items-start gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary/85 shrink-0 mt-[5px]" />
+                <span className="line-clamp-2">{point}</span>
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Topical Keywords / Entity Chips */}
         {keywords.length > 0 && (

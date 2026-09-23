@@ -7,7 +7,7 @@ import { CardSpotlight } from './components/CardSpotlight';
 import { DeepAnalysisModal } from './components/DeepAnalysisModal';
 import { UploadModal } from './components/UploadModal';
 import { useTheme } from './hooks/useTheme';
-import { fetchAllRuns, saveRun, updateRunLabels, sanitizeCards, getCardCategory, sortRunsLatestFirst } from './lib/database';
+import { fetchAllRuns, saveRun, updateRunLabels, sanitizeCards, getCardCategory, sortRunsLatestFirst, getCardTakeaways, getCardHeadline } from './lib/database';
 import type { RunRecord, IntelligenceCard } from './types/card';
 import { seedCards } from './data/seed_cards';
 import { Search, X, Sparkles, FilterX } from 'lucide-react';
@@ -117,11 +117,11 @@ export default function App() {
       // Comprehensive Search match
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
-        const headline = (card.mode_1_quick_read?.headline || card.canonical_headline || '').toLowerCase();
+        const headline = getCardHeadline(card).toLowerCase();
         const category = getCardCategory(card).toLowerCase();
         const archetype = (card.archetype || '').toLowerCase();
         const author = (card.lead_author || '').toLowerCase();
-        const takeaways = (card.mode_1_quick_read?.executive_takeaways || card.mode_1_quick_read?.key_takeaways || []).join(' ').toLowerCase();
+        const takeaways = getCardTakeaways(card).join(' ').toLowerCase();
         const deepTakeaways = (card.mode_2_deep_analytical_dossier?.executive_takeaways || card.mode_2_deep_analytical_dossier?.key_takeaways || []).join(' ').toLowerCase();
         const triad = [
           card.mode_2_deep_analytical_dossier?.core_analytical_triad?.thesis,

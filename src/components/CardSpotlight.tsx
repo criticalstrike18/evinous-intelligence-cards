@@ -13,7 +13,13 @@ import {
   MessageSquare,
 } from 'lucide-react';
 import type { IntelligenceCard } from '../types/card';
-import { getCardCategory, getCardKeywords } from '../lib/database';
+import {
+  getCardCategory,
+  getCardKeywords,
+  getCardTakeaways,
+  getCardMetrics,
+  getCardHeadline,
+} from '../lib/database';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from './ui/card';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
@@ -66,13 +72,9 @@ export const CardSpotlight: React.FC<CardSpotlightProps> = ({
 
   if (!isOpen || !currentCard) return null;
 
-  const headline =
-    currentCard.mode_1_quick_read?.headline ||
-    currentCard.canonical_headline ||
-    'Intelligence Story';
-
-  const takeaways = currentCard.mode_1_quick_read?.executive_takeaways || [];
-  const metrics = currentCard.frontend_serving_metrics;
+  const headline = getCardHeadline(currentCard);
+  const takeaways = getCardTakeaways(currentCard);
+  const { heatScore, interestPct, sourcesCount, commentsCount } = getCardMetrics(currentCard);
   const keywords = getCardKeywords(currentCard);
   const categoryLabel = getCardCategory(currentCard);
   const consensusDelta = currentCard.mode_1_quick_read?.consensus_delta;
@@ -199,20 +201,22 @@ export const CardSpotlight: React.FC<CardSpotlightProps> = ({
 
                 {/* Content: Key Takeaways in Structured Box */}
                 <CardContent className="px-4 sm:px-7 pb-5 sm:pb-6 pt-0 space-y-4 sm:space-y-5">
-                  <div className="rounded-xl border border-border/70 bg-muted/25 p-3.5 sm:p-5 space-y-3">
-                    <div className="flex items-center gap-2 text-[11px] font-mono font-semibold uppercase tracking-wider text-muted-foreground">
-                      <Sparkles className="w-3.5 h-3.5 text-primary" />
-                      <span>Core Intelligence Signals</span>
+                  {takeaways.length > 0 && (
+                    <div className="rounded-xl border border-border/70 bg-muted/25 p-3.5 sm:p-5 space-y-3">
+                      <div className="flex items-center gap-2 text-[11px] font-mono font-semibold uppercase tracking-wider text-muted-foreground">
+                        <Sparkles className="w-3.5 h-3.5 text-primary" />
+                        <span>Core Intelligence Signals</span>
+                      </div>
+                      <ul className="space-y-2.5 sm:space-y-3">
+                        {takeaways.map((point, idx) => (
+                          <li key={idx} className="text-xs sm:text-[15px] text-foreground/90 leading-relaxed flex items-start gap-2.5 sm:gap-3">
+                            <span className="w-2 h-2 rounded-[1.5px] bg-primary/85 rotate-45 ring-2 ring-primary/20 shrink-0 mt-1 sm:mt-1.5" />
+                            <span>{point}</span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
-                    <ul className="space-y-2.5 sm:space-y-3">
-                      {takeaways.map((point, idx) => (
-                        <li key={idx} className="text-xs sm:text-[15px] text-foreground/90 leading-relaxed flex items-start gap-2.5 sm:gap-3">
-                          <span className="w-2 h-2 rounded-[1.5px] bg-primary/85 rotate-45 ring-2 ring-primary/20 shrink-0 mt-1 sm:mt-1.5" />
-                          <span>{point}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                  )}
 
                   {/* Entity & Topic Keywords */}
                   {keywords.length > 0 && (
@@ -256,35 +260,35 @@ export const CardSpotlight: React.FC<CardSpotlightProps> = ({
                 </CardContent>
               </ScrollArea>
 
-              {/* Footer Metrics & Comprehensive Dossier CTA (Responsive stack on mobile to prevent overflow) */}
+              {/* Footer Metrics & Comprehensive Dossier CTA */}
               <CardFooter className="px-3.5 py-3 sm:px-7 sm:py-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-muted/30 border-t border-border/80 shrink-0">
                 {/* Metrics */}
                 <div className="flex items-center justify-between sm:justify-start gap-2.5 sm:gap-4 text-xs">
-                  {metrics?.cultural_heat_score !== undefined && (
+                  {heatScore !== undefined && (
                     <span className="flex items-center gap-1 font-mono tabular-nums tracking-wider font-medium text-foreground" title="Cultural Heat Score">
                       <Flame className="w-4 h-4 text-orange-500 shrink-0" />
-                      <span>{Math.round(metrics.cultural_heat_score)}</span>
+                      <span>{Math.round(heatScore)}</span>
                       <span className="text-muted-foreground text-[11px] font-sans font-normal">Heat</span>
                     </span>
                   )}
-                  {metrics?.audience_interest_pct !== undefined && (
+                  {interestPct !== undefined && (
                     <span className="flex items-center gap-1 font-mono tabular-nums tracking-wider font-medium text-foreground" title="Audience Interest">
                       <TrendingUp className="w-4 h-4 text-blue-500 shrink-0" />
-                      <span>{metrics.audience_interest_pct}%</span>
+                      <span>{interestPct}%</span>
                       <span className="text-muted-foreground text-[11px] font-sans font-normal">Interest</span>
                     </span>
                   )}
-                  {currentCard.total_cluster_items !== undefined && (
+                  {sourcesCount !== undefined && (
                     <span className="flex items-center gap-1 font-mono tabular-nums tracking-wider text-muted-foreground" title="Cluster Items">
                       <Layers className="w-4 h-4 shrink-0" />
-                      <span className="text-foreground font-medium">{currentCard.total_cluster_items}</span>
+                      <span className="text-foreground font-medium">{sourcesCount}</span>
                       <span className="text-muted-foreground text-[11px] font-sans font-normal">Sources</span>
                     </span>
                   )}
-                  {currentCard.total_cluster_comments !== undefined && (
+                  {commentsCount !== undefined && (
                     <span className="flex items-center gap-1 font-mono tabular-nums tracking-wider text-muted-foreground" title="Comments Analyzed">
                       <MessageSquare className="w-4 h-4 shrink-0" />
-                      <span className="text-foreground font-medium">{currentCard.total_cluster_comments}</span>
+                      <span className="text-foreground font-medium">{commentsCount}</span>
                       <span className="text-muted-foreground text-[11px] font-sans font-normal">Comments</span>
                     </span>
                   )}

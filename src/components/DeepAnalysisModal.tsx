@@ -16,7 +16,13 @@ import {
   Radar,
 } from 'lucide-react';
 import type { IntelligenceCard, SignalToWatchItem } from '../types/card';
-import { getCardCategory, getCardKeywords } from '../lib/database';
+import {
+  getCardCategory,
+  getCardKeywords,
+  getCardTakeaways,
+  getCardMetrics,
+  getCardHeadline,
+} from '../lib/database';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { Separator } from './ui/separator';
@@ -47,16 +53,11 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
 
   const dossier = card.mode_2_deep_analytical_dossier;
   const triad = dossier?.perspective_triad;
-  const metrics = card.frontend_serving_metrics;
-  const takeaways =
-    dossier?.executive_takeaways ||
-    dossier?.key_takeaways ||
-    card.mode_1_quick_read?.executive_takeaways ||
-    card.mode_1_quick_read?.key_takeaways ||
-    [];
+  const headline = getCardHeadline(card);
+  const takeaways = getCardTakeaways(card);
+  const { heatScore, interestPct, sourcesCount, commentsCount } = getCardMetrics(card);
   const categoryLabel = getCardCategory(card);
-  const consensusDelta = metrics?.consensus_delta?.replace(/_/g, ' ') || null;
-  const headline = dossier?.headline || card.canonical_headline || 'Intelligence Item';
+  const consensusDelta = card.frontend_serving_metrics?.consensus_delta?.replace(/_/g, ' ') || card.mode_1_quick_read?.consensus_delta || null;
   const keywords = getCardKeywords(card);
   const downstreamImpact = dossier?.downstream_impact_assessment || dossier?.downstream_impact;
 
@@ -188,31 +189,31 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
                       <span>By <strong className="text-foreground font-medium">{card.lead_author}</strong></span>
                     </div>
                   )}
-                  {card.total_cluster_items !== undefined && (
+                  {sourcesCount !== undefined && (
                     <div className="flex items-center gap-1.5 font-mono tabular-nums tracking-wider">
                       <Layers className="w-3.5 h-3.5" />
-                      <span>{card.total_cluster_items} Sources Synthesized</span>
+                      <span>{sourcesCount} Sources Synthesized</span>
                     </div>
                   )}
-                  {card.total_cluster_comments !== undefined && (
+                  {commentsCount !== undefined && (
                     <div className="flex items-center gap-1.5 font-mono tabular-nums tracking-wider">
                       <MessageSquare className="w-3.5 h-3.5" />
-                      <span>{card.total_cluster_comments} Comments Analyzed</span>
+                      <span>{commentsCount} Comments Analyzed</span>
                     </div>
                   )}
                 </div>
 
                 <div className="flex items-center gap-3">
-                  {metrics?.cultural_heat_score !== undefined && (
+                  {heatScore !== undefined && (
                     <span className="flex items-center gap-1 font-mono tabular-nums tracking-wider font-medium text-foreground bg-orange-500/10 text-orange-600 dark:text-orange-400 px-2.5 py-1 rounded-full">
                       <Flame className="w-3.5 h-3.5" />
-                      <span>{Math.round(metrics.cultural_heat_score)} Heat</span>
+                      <span>{Math.round(heatScore)} Heat</span>
                     </span>
                   )}
-                  {metrics?.audience_interest_pct !== undefined && (
+                  {interestPct !== undefined && (
                     <span className="flex items-center gap-1 font-medium font-mono tabular-nums tracking-wider text-foreground bg-blue-500/10 text-blue-600 dark:text-blue-400 px-2.5 py-1 rounded-full">
                       <TrendingUp className="w-3.5 h-3.5" />
-                      <span>{metrics.audience_interest_pct}% Interest</span>
+                      <span>{interestPct}% Interest</span>
                     </span>
                   )}
                 </div>
@@ -222,7 +223,7 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
               {keywords.length > 0 && (
                 <div className="flex items-center gap-1.5 flex-wrap pt-1">
                   <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground/70 mr-1">
-                    Entities &amp; Topics:
+                    Entities & Topics:
                   </span>
                   {keywords.map((kw, i) => (
                     <span
@@ -265,7 +266,7 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
                     <div className="flex items-center gap-2.5">
                       <Sparkles className="w-5 h-5 text-primary shrink-0" />
                       <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                        I. Narrative Hook &amp; Cultural Anomaly
+                        I. Narrative Hook & Cultural Anomaly
                       </h2>
                     </div>
                     <div className="prose prose-neutral dark:prose-invert max-w-none">
@@ -282,7 +283,7 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
                     <div className="flex items-center gap-2.5">
                       <ShieldCheck className="w-5 h-5 text-primary shrink-0" />
                       <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                        II. Industry Calculus &amp; Business Mechanics
+                        II. Industry Calculus & Business Mechanics
                       </h2>
                     </div>
                     <div className="prose prose-neutral dark:prose-invert max-w-none">
@@ -299,7 +300,7 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
                     <div className="flex items-center gap-2.5">
                       <Users className="w-5 h-5 text-primary shrink-0" />
                       <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                        III. Ground-Floor Sentiment &amp; Audience Pulse
+                        III. Ground-Floor Sentiment & Audience Pulse
                       </h2>
                     </div>
                     <div className="prose prose-neutral dark:prose-invert max-w-none">
@@ -316,7 +317,7 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
                     <div className="flex items-center gap-2.5">
                       <Radar className="w-5 h-5 text-primary shrink-0" />
                       <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                        IV. Strategic Trajectory &amp; Signals to Watch
+                        IV. Strategic Trajectory & Signals to Watch
                       </h2>
                     </div>
 
@@ -365,7 +366,7 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
                   <div className="flex items-center gap-2.5">
                     <Compass className="w-5 h-5 text-primary shrink-0" />
                     <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                      I. Strategic Context &amp; Macro Horizon
+                      I. Strategic Context & Macro Horizon
                     </h2>
                   </div>
                   <div className="prose prose-neutral dark:prose-invert max-w-none">
@@ -426,7 +427,7 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
                         <div className="flex items-center gap-2">
                           <TrendingUp className="w-4 h-4 text-violet-600 dark:text-violet-400" />
                           <h3 className="font-serif font-bold text-base text-violet-700 dark:text-violet-300 tracking-tight">
-                            Expert &amp; Industry Insider Perspective
+                            Expert & Industry Insider Perspective
                           </h3>
                         </div>
                         <Badge variant="outline" className="text-[10px] uppercase font-mono tracking-wider text-violet-500 border-violet-500/30">
@@ -451,7 +452,7 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
                         <div className="flex items-center gap-2">
                           <Users className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                           <h3 className="font-serif font-bold text-base text-blue-700 dark:text-blue-300 tracking-tight">
-                            Public &amp; Community Practitioner Sentiment
+                            Public & Community Practitioner Sentiment
                           </h3>
                         </div>
                         <Badge variant="outline" className="text-[10px] uppercase font-mono tracking-wider text-blue-500 border-blue-500/30">
@@ -480,7 +481,7 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
                   <div className="flex items-center gap-2.5">
                     <Target className="w-5 h-5 text-primary shrink-0" />
                     <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                      Downstream Impact &amp; Second-Order Effects
+                      Downstream Impact & Second-Order Effects
                     </h2>
                   </div>
                   <div className="prose prose-neutral dark:prose-invert max-w-none">

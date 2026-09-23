@@ -12,6 +12,107 @@ export function getCardCategory(card: Partial<IntelligenceCard>): string {
   return 'General';
 }
 
+export function cleanSanitizedText(s: string): string {
+  return s.replace(/[\ufffd]/g, '—').trim();
+}
+
+export function getCardHeadline(card: Partial<IntelligenceCard> | null | undefined): string {
+  if (!card) return 'Untitled Story';
+  const q = card.mode_1_quick_read as Record<string, unknown> | undefined;
+  const d = card.mode_2_deep_analytical_dossier as Record<string, unknown> | undefined;
+  const root = card as Record<string, unknown>;
+
+  if (typeof q?.headline === 'string' && q.headline.trim()) return cleanSanitizedText(q.headline);
+  if (typeof card.canonical_headline === 'string' && card.canonical_headline.trim()) return cleanSanitizedText(card.canonical_headline);
+  if (typeof d?.headline === 'string' && d.headline.trim()) return cleanSanitizedText(d.headline);
+  if (typeof root?.headline === 'string' && (root.headline as string).trim()) return cleanSanitizedText(root.headline as string);
+  return 'Untitled Story';
+}
+
+export function getCardTakeaways(card: Partial<IntelligenceCard> | null | undefined): string[] {
+  if (!card) return [];
+  const q = card.mode_1_quick_read as Record<string, unknown> | undefined;
+  const d = card.mode_2_deep_analytical_dossier as Record<string, unknown> | undefined;
+  const root = card as Record<string, unknown>;
+
+  const candidateLists = [
+    q?.key_takeaways,
+    q?.executive_takeaways,
+    q?.takeaways,
+    d?.key_takeaways,
+    d?.executive_takeaways,
+    d?.takeaways,
+    root?.key_takeaways,
+    root?.executive_takeaways,
+    root?.takeaways,
+  ];
+
+  for (const cand of candidateLists) {
+    if (Array.isArray(cand) && cand.length > 0) {
+      return cand
+        .map((item) => {
+          if (typeof item === 'string') return cleanSanitizedText(item);
+          if (typeof item === 'object' && item !== null && 'text' in item) {
+            return cleanSanitizedText(String((item as { text: unknown }).text));
+          }
+          return '';
+        })
+        .filter(Boolean);
+    }
+  }
+  return [];
+}
+
+export function getCardMetrics(card: Partial<IntelligenceCard> | null | undefined): {
+  heatScore?: number;
+  interestPct?: number;
+  sourcesCount?: number;
+  commentsCount?: number;
+} {
+  if (!card) return {};
+  const f = card.frontend_serving_metrics as Record<string, unknown> | undefined;
+  const q = card.mode_1_quick_read as Record<string, unknown> | undefined;
+  const root = card as Record<string, unknown>;
+
+  const heatScore =
+    typeof root?.heat_score === 'number'
+      ? root.heat_score
+      : typeof f?.cultural_heat_score === 'number'
+      ? f.cultural_heat_score
+      : typeof q?.cultural_heat_score === 'number'
+      ? q.cultural_heat_score
+      : typeof root?.cultural_heat_score === 'number'
+      ? (root.cultural_heat_score as number)
+      : undefined;
+
+  const interestPct =
+    typeof root?.interest_pct === 'number'
+      ? root.interest_pct
+      : typeof f?.audience_interest_pct === 'number'
+      ? f.audience_interest_pct
+      : typeof q?.audience_interest_pct === 'number'
+      ? q.audience_interest_pct
+      : typeof root?.audience_interest_pct === 'number'
+      ? (root.audience_interest_pct as number)
+      : undefined;
+
+  const sourcesCount =
+    typeof card.total_cluster_items === 'number'
+      ? card.total_cluster_items
+      : typeof root?.sources_count === 'number'
+      ? (root.sources_count as number)
+      : undefined;
+
+  const commentsCount =
+    typeof card.total_cluster_comments === 'number'
+      ? card.total_cluster_comments
+      : typeof root?.comments_count === 'number'
+      ? (root.comments_count as number)
+      : undefined;
+
+  return { heatScore, interestPct, sourcesCount, commentsCount };
+}
+
 export function getCardKeywords(card: Partial<IntelligenceCard>): string[] {
   if (Array.isArray(card.keywords) && card.keywords.length > 0) {
     return card.keywords.slice(0, 3);
@@ -68,23 +169,46 @@ export function sanitizeCards(rawCards: readonly unknown[] | unknown[]): Intelli
       category: card.category as string,
       archetype,
     });
-    
+
+    const headline = getCardHeadline(card as Partial<IntelligenceCard>);
+    const takeaways = getCardTakeaways(card as Partial<IntelligenceCard>);
+    const metrics = getCardMetrics(card as Partial<IntelligenceCard>);
+
+    const rawQ = (card.mode_1_quick_read as Record<string, unknown>) || {};
+    const rawD = (card.mode_2_deep_analytical_dossier as Record<string, unknown>) || {};
+    const rawF = (card.frontend_serving_metrics as Record<string, unknown>) || {};
+
+    const normalizedQ = {
+      ...rawQ,
+      headline,
+      key_takeaways: takeaways,
+      executive_takeaways: takeaways,
+    };
+
+    const normalizedF = {
+      ...rawF,
+      ...(metrics.heatScore !== undefined ? { cultural_heat_score: metrics.heatScore } : {}),
+      ...(metrics.interestPct !== undefined ? { audience_interest_pct: metrics.interestPct } : {}),
+    };
+
     return {
+      ...card,
       story_id: (card.story_id as string) || `card-${Date.now()}-${idx}`,
       rank: (card.rank as number) ?? idx + 1,
       lifecycle_horizon: (card.lifecycle_horizon as string) || 'active',
       is_final_outcome: Boolean(card.is_final_outcome),
-      canonical_headline: (card.canonical_headline as string) || (card.headline as string) || 'Untitled Story',
+      canonical_headline: headline,
       archetype,
       category,
       lead_author: (card.lead_author as string) || undefined,
       lead_url: (card.lead_url as string) || undefined,
-      total_cluster_items: (card.total_cluster_items as number) || 0,
-      total_cluster_comments: (card.total_cluster_comments as number) || 0,
-      frontend_serving_metrics: (card.frontend_serving_metrics as Record<string, unknown>) || {},
-      mode_1_quick_read: (card.mode_1_quick_read as Record<string, unknown>) || {},
-      mode_2_deep_analytical_dossier: (card.mode_2_deep_analytical_dossier as Record<string, unknown>) || {},
-      ...card,
+      total_cluster_items: (card.total_cluster_items as number) ?? metrics.sourcesCount ?? 0,
+      total_cluster_comments: (card.total_cluster_comments as number) ?? metrics.commentsCount ?? 0,
+      heat_score: metrics.heatScore,
+      interest_pct: metrics.interestPct,
+      frontend_serving_metrics: normalizedF,
+      mode_1_quick_read: normalizedQ,
+      mode_2_deep_analytical_dossier: rawD,
     } as IntelligenceCard;
   });
 }
