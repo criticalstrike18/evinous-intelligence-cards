@@ -55,11 +55,17 @@ export interface Mode2DeepAnalyticalDossier {
 
 export interface IntelligenceCard {
   story_id: string;
+  card_id?: string;
+  cluster_id?: string;
   rank?: number;
   lifecycle_horizon?: string;
+  stage_sequence?: number;
   is_final_outcome?: boolean;
   canonical_headline?: string;
+  polished_headline?: string;
+  vertical?: string;
   archetype?: string;
+  category?: string; // Derived or explicitly declared category
   lead_author?: string;
   lead_url?: string;
   total_cluster_items?: number;
@@ -69,7 +75,12 @@ export interface IntelligenceCard {
   frontend_serving_metrics?: FrontendServingMetrics;
   mode_1_quick_read?: Mode1QuickRead;
   mode_2_deep_analytical_dossier?: Mode2DeepAnalyticalDossier;
-  category?: string; // Derived or explicitly declared category
+  status?: string;
+  run_id?: string;
+  synthesized_at?: string;
+  published_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
   keywords?: string[];
   tags?: string[];
   entities?: string[];
