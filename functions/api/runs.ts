@@ -1,6 +1,40 @@
 interface Env {
   DB?: any;
   RUNS_KV?: any;
+  /** Secret required for write operations (POST/PATCH). Writes are disabled when unset. */
+  RUNS_ADMIN_TOKEN?: string;
+  /** Optional comma-separated origin allowlist. Same-origin needs no entry. */
+  ALLOWED_ORIGIN?: string;
+}
+
+function corsHeaders(request: Request, env: Env): Record<string, string> {
+  const origin = request.headers.get('Origin') || '';
+  const allowed = (env.ALLOWED_ORIGIN || '').trim();
+  if (!allowed) return {};
+  if (allowed === '*') {
+    return { 'Access-Control-Allow-Origin': '*', Vary: 'Origin' };
+  }
+  const list = allowed.split(',').map((value) => value.trim()).filter(Boolean);
+  if (origin && list.includes(origin)) {
+    return { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' };
+  }
+  return {};
+}
+
+function jsonResponse(
+  body: unknown,
+  status: number,
+  request: Request,
+  env: Env,
+): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+      ...corsHeaders(request, env),
+    },
+  });
 }
 
 /**
@@ -19,8 +53,24 @@ function sortRunsLatestFirst(runs: any[]): any[] {
   });
 }
 
+/**
+ * Writes require RUNS_ADMIN_TOKEN. If the secret is not configured, all writes
+ * are rejected (fail closed) so a public deployment cannot be modified.
+ */
+function checkAdmin(request: Request, env: Env): Response | null {
+  const adminToken = (env.RUNS_ADMIN_TOKEN || '').trim();
+  if (!adminToken) {
+    return jsonResponse({ error: 'Writes are disabled' }, 403, request, env);
+  }
+  const auth = request.headers.get('Authorization') || '';
+  if (auth !== `Bearer ${adminToken}`) {
+    return jsonResponse({ error: 'Unauthorized' }, 401, request, env);
+  }
+  return null;
+}
+
 export const onRequestGet: PagesFunction<Env> = async (context) => {
-  const { env } = context;
+  const { request, env } = context;
 
   // 1. Check Cloudflare D1 Database binding first
   if (env.DB) {
@@ -37,13 +87,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           labels: typeof row.labels === 'string' ? JSON.parse(row.labels) : (row.labels || []),
         }));
         const sorted = sortRunsLatestFirst(formatted);
-        return new Response(JSON.stringify(sorted), {
-          headers: {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': '*',
-            'Cache-Control': 'no-cache',
-          },
-        });
+        return jsonResponse(sorted, 200, request, env);
       }
     } catch (err: any) {
       console.error('D1 query error:', err.message);
@@ -55,30 +99,26 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const list = await env.RUNS_KV.get('all_runs', { type: 'json' });
     if (list && Array.isArray(list)) {
       const sorted = sortRunsLatestFirst(list);
-      return new Response(JSON.stringify(sorted), {
-        headers: {
-          'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': '*',
-          'Cache-Control': 'no-cache',
-        },
-      });
+      return jsonResponse(sorted, 200, request, env);
     }
   }
 
   // 3. Fallback: return empty array; browser uses local-first persistent storage
-  return new Response(JSON.stringify([]), {
-    headers: {
-      'Content-Type': 'application/json',
-      'Access-Control-Allow-Origin': '*',
-    },
-  });
+  return jsonResponse([], 200, request, env);
 };
 
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
 
+  const denied = checkAdmin(request, env);
+  if (denied) return denied;
+
   try {
     const body: any = await request.json();
+
+    if (!body || typeof body.id !== 'string' || !body.id.trim()) {
+      return jsonResponse({ error: 'Run id is required' }, 400, request, env);
+    }
 
     const labelsJson = JSON.stringify(body.labels || []);
     const categoriesJson = JSON.stringify(body.categories || []);
@@ -118,33 +158,25 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       await env.RUNS_KV.put('all_runs', JSON.stringify(updated));
     }
 
-    return new Response(JSON.stringify({ status: 'ok', id: body.id, labels: body.labels || [] }), {
-      headers: {
-        'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': '*',
-      },
-    });
+    return jsonResponse({ status: 'ok', id: body.id, labels: body.labels || [] }, 200, request, env);
   } catch (err: any) {
-    return new Response(JSON.stringify({ error: err.message }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    return jsonResponse({ error: err.message }, 400, request, env);
   }
 };
 
 /**
- * PATCH: Update run labels or notes dynamically without re-uploading all cards
+ * PATCH: Update run labels, name, or notes dynamically without re-uploading all cards
  */
 export const onRequestPatch: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
 
+  const denied = checkAdmin(request, env);
+  if (denied) return denied;
+
   try {
     const body: any = await request.json();
-    if (!body.id) {
-      return new Response(JSON.stringify({ error: 'Run id is required' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' },
-      });
+    if (!body || typeof body.id !== 'string' || !body.id.trim()) {
+      return jsonResponse({ error: 'Run id is required' }, 400, request, env);
     }
 
     if (env.DB) {
@@ -166,16 +198,8 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       }
     }
 
-    return new Response(JSON.stringify({ status: 'ok', id: body.id, updated: true }), {
-      headers: {
-        'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': '*',
-      },
-    });
+    return jsonResponse({ status: 'ok', id: body.id, updated: true }, 200, request, env);
   } catch (err: any) {
-    return new Response(JSON.stringify({ error: err.message }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    return jsonResponse({ error: err.message }, 400, request, env);
   }
 };

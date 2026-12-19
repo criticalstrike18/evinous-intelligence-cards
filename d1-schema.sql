@@ -7,7 +7,11 @@ CREATE TABLE IF NOT EXISTS intelligence_runs (
   categories TEXT NOT NULL DEFAULT '[]', -- JSON stringified array of category strings
   cards TEXT NOT NULL DEFAULT '[]',      -- JSON stringified array of IntelligenceCard objects
   source_filename TEXT,
-  notes TEXT
+  notes TEXT,
+  labels TEXT NOT NULL DEFAULT '[]'      -- JSON stringified array of run label strings
 );
 
 CREATE INDEX IF NOT EXISTS idx_runs_uploaded_at ON intelligence_runs(uploaded_at DESC);
+
+-- Migration for databases created before labels existed:
+-- ALTER TABLE intelligence_runs ADD COLUMN labels TEXT NOT NULL DEFAULT '[]';

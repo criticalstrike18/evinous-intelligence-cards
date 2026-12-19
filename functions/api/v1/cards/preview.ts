@@ -1,16 +1,75 @@
 interface Env {
   AMPERE_API_URL?: string;
   AMPERE_AUTH_TOKEN?: string;
+  /** Optional shared secret required from callers of this proxy (recommended). */
+  PREVIEW_ACCESS_TOKEN?: string;
+  /** Optional comma-separated origin allowlist. Same-origin needs no entry. */
+  ALLOWED_ORIGIN?: string;
+}
+
+function corsHeaders(request: Request, env: Env): Record<string, string> {
+  const origin = request.headers.get('Origin') || '';
+  const allowed = (env.ALLOWED_ORIGIN || '').trim();
+  if (!allowed) return {};
+  if (allowed === '*') {
+    return { 'Access-Control-Allow-Origin': '*', Vary: 'Origin' };
+  }
+  const list = allowed.split(',').map((value) => value.trim()).filter(Boolean);
+  if (origin && list.includes(origin)) {
+    return { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' };
+  }
+  return {};
+}
+
+function jsonResponse(
+  body: unknown,
+  status: number,
+  request: Request,
+  env: Env,
+): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+      ...corsHeaders(request, env),
+    },
+  });
 }
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
-  const url = new URL(request.url);
-  const targetBase = env.AMPERE_API_URL || 'https://preview-api.example.com/api/v1';
-  const targetToken = env.AMPERE_AUTH_TOKEN || 'REDACTED_SHARED_TOKEN';
+  const requestUrl = new URL(request.url);
 
-  const targetUrl = new URL(`${targetBase}/cards/preview`);
-  url.searchParams.forEach((value, key) => {
+  const base = (env.AMPERE_API_URL || '').trim().replace(/\/+$/, '');
+  const upstreamToken = (env.AMPERE_AUTH_TOKEN || '').trim();
+
+  // Fail closed: no built-in defaults. Configure via Pages environment variables.
+  if (!base || !upstreamToken) {
+    return jsonResponse(
+      { success: false, error: 'Live preview proxy is not configured' },
+      503,
+      request,
+      env,
+    );
+  }
+
+  // If a caller token is configured, require it.
+  const requiredCallerToken = (env.PREVIEW_ACCESS_TOKEN || '').trim();
+  if (requiredCallerToken) {
+    const auth = request.headers.get('Authorization') || '';
+    if (auth !== `Bearer ${requiredCallerToken}`) {
+      return jsonResponse(
+        { success: false, error: 'Unauthorized' },
+        401,
+        request,
+        env,
+      );
+    }
+  }
+
+  const targetUrl = new URL(`${base}/cards/preview`);
+  requestUrl.searchParams.forEach((value, key) => {
     targetUrl.searchParams.set(key, value);
   });
 
@@ -19,7 +78,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       method: 'GET',
       headers: {
         Accept: 'application/json',
-        Authorization: `Bearer ${targetToken}`,
+        Authorization: `Bearer ${upstreamToken}`,
         'User-Agent': 'EvinousCloudflareProxy/1.0',
       },
     });
@@ -29,28 +88,26 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       status: upstreamResp.status,
       headers: {
         'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+        'Cache-Control': 'no-store',
+        ...corsHeaders(request, env),
       },
     });
-  } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : String(err);
-    return new Response(JSON.stringify({ success: false, error: errorMsg }), {
-      status: 502,
-      headers: {
-        'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': '*',
-      },
-    });
+  } catch {
+    return jsonResponse(
+      { success: false, error: 'Upstream preview feed is unavailable' },
+      502,
+      request,
+      env,
+    );
   }
 };
 
-export const onRequestOptions: PagesFunction = async () => {
+export const onRequestOptions: PagesFunction<Env> = async (context) => {
+  const { request, env } = context;
   return new Response(null, {
     status: 204,
     headers: {
-      'Access-Control-Allow-Origin': '*',
+      ...corsHeaders(request, env),
       'Access-Control-Allow-Methods': 'GET, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     },

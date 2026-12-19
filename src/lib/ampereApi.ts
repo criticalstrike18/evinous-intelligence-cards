@@ -10,20 +10,25 @@ export interface AmperePreviewResponse {
 }
 
 /**
- * Resolves the configured base URL for Manager Ampere API.
- * Defaults to live domain https://preview-api.example.com/api/v1.
- * Can be overridden by VITE_AMPERE_API_URL.
+ * Resolves the configured base URL for the Manager Ampere preview API.
+ * Defaults to the same-origin Pages Function proxy at /api/v1.
+ * Override with VITE_AMPERE_API_URL when self-hosting the proxy elsewhere.
  */
 export function getAmpereBaseUrl(): string {
   const envUrl = import.meta.env.VITE_AMPERE_API_URL;
   if (envUrl && envUrl.trim()) {
-    return envUrl.replace(/\/+$/, '');
+    return envUrl.trim().replace(/\/+$/, '');
   }
-  return 'https://preview-api.example.com/api/v1';
+  return '/api/v1';
 }
 
+/**
+ * Optional client bearer token for a private, directly-reached API.
+ * Empty by default. VITE_* values ship in the browser bundle, so never put
+ * a shared secret here in a public deployment — use the server-side proxy.
+ */
 export function getAmpereAuthToken(): string {
-  return import.meta.env.VITE_AMPERE_AUTH_TOKEN || 'REDACTED_SHARED_TOKEN';
+  return (import.meta.env.VITE_AMPERE_AUTH_TOKEN || '').trim();
 }
 
 /**
@@ -55,12 +60,13 @@ export async function fetchAmperePreviewCards(options?: {
 
   for (const endpoint of endpointsToTry) {
     try {
+      const requestHeaders: Record<string, string> = { Accept: 'application/json' };
+      if (token) {
+        requestHeaders.Authorization = `Bearer ${token}`;
+      }
       const res = await fetch(endpoint, {
         method: 'GET',
-        headers: {
-          Accept: 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
+        headers: requestHeaders,
       });
 
       if (!res.ok) {

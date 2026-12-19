@@ -5,7 +5,7 @@ import tailwindcss from '@tailwindcss/vite'
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  const ampereTarget = env.VITE_AMPERE_TARGET_URL || 'https://preview-api.example.com';
+  const ampereTarget = (env.VITE_AMPERE_TARGET_URL || '').trim();
 
   return {
     plugins: [
@@ -15,13 +15,16 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       host: true,
-      proxy: {
-        '/api/v1': {
-          target: ampereTarget,
-          changeOrigin: true,
-          secure: true,
-        }
-      }
+      // Only proxy during local dev when VITE_AMPERE_TARGET_URL is configured.
+      proxy: ampereTarget
+        ? {
+            '/api/v1': {
+              target: ampereTarget,
+              changeOrigin: true,
+              secure: true,
+            }
+          }
+        : undefined
     }
   };
 });
