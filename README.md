@@ -2,6 +2,8 @@
 
 A React + Cloudflare Pages viewer for **Evinous dual-mode intelligence cards**: a live desk for the current news cycle and an archive for every saved pipeline run.
 
+**Live:** https://evinous-cards.pages.dev
+
 Each card carries a fast "quick read" plus a full analytical dossier — headlines, executive takeaways, heat/interest metrics, a three-way perspective triad, thesis/antithesis/synthesis, and downstream impact — so a run can be skimmed in seconds or read in depth.
 
 ---
