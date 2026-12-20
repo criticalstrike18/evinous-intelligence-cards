@@ -290,11 +290,15 @@ wrangler.toml                 # Pages + D1 config
 
 ---
 
-## Benchmarks
+## Benchmarks & Companion Repositories
 
-This repository does **not** ship benchmarks, eval scripts, or measured results. Any "benchmark" wording in the seed cards is editorial copy, not a measurement.
+This frontend repository does **not** ship benchmarks, eval scripts, or measured results. Any "benchmark" wording in the seed cards is editorial copy, not a measurement.
 
-For the Sotto voice-dictation benchmarks, see `criticalstrike18/sotto` (`README.md` → *Measured Benchmarks*). Note that Sotto's WER/RTFx numbers are reproducible only with its private eval fixtures.
+- **Master orchestrator:** [`criticalstrike18/manger-ampere`](https://github.com/criticalstrike18/manger-ampere) — Go 7-phase orchestration, clustering, enrichment, and synthesis
+- **Worker fleet:** [`criticalstrike18/scraper-micro`](https://github.com/criticalstrike18/scraper-micro) — lightweight zero-browser Go workers for 1 GB RAM instances
+- **Core services, harness & anonymized benchmarks:** [`criticalstrike18/evinous-core`](https://github.com/criticalstrike18/evinous-core) — edge services, dual-mode card harness, source catalogs, and reranker/LLM benchmark aggregates
+
+For the Sotto voice-dictation benchmarks and public 30-clip eval dataset, see [`criticalstrike18/sotto`](https://github.com/criticalstrike18/sotto) and [`criticalstrike18/sotto-evals`](https://github.com/criticalstrike18/sotto-evals).
 
 ---
 
