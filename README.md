@@ -12,31 +12,27 @@ Evinous is a distributed content intelligence system that tracks **510 cataloged
 
 ## System Architecture
 
-![Evinous 7-Phase Content Intelligence Pipeline](./assets/evinous-architecture.svg)
+![Evinous System Architecture](./assets/evinous-architecture.svg)
 
-GitHub displays the diagram above as a single image, so click any component card below to open its repository (or the live demo):
+**Repositories:** [`scraper-micro`](https://github.com/criticalstrike18/scraper-micro) · [`manger-ampere`](https://github.com/criticalstrike18/manger-ampere) · [`evinous-core`](https://github.com/criticalstrike18/evinous-core) · [`evinous-intelligence-cards`](https://github.com/criticalstrike18/evinous-intelligence-cards) *(this repo — [live demo](https://evinous-cards.pages.dev))*
 
-<p align="center">
-  <a href="https://github.com/criticalstrike18/scraper-micro"><img src="./assets/arch-workers.svg" width="49%" alt="scraper-micro — Phase 1 edge scraping workers" /></a>
-  <a href="https://github.com/criticalstrike18/manger-ampere"><img src="./assets/arch-orchestrator.svg" width="49%" alt="manger-ampere — Phases 2-7 orchestrator and AI engine" /></a>
-  <br />
-  <a href="https://github.com/criticalstrike18/evinous-core"><img src="./assets/arch-core.svg" width="49%" alt="evinous-core — Edge services, harness and benchmarks" /></a>
-  <a href="https://evinous-cards.pages.dev"><img src="./assets/arch-frontend.svg" width="49%" alt="evinous-intelligence-cards — Live demo web viewer" /></a>
-</p>
+### Components
 
-### How the whole system works
-
-1. **Collect on tiny servers (`scraper-micro`).** Four OCI AMD Micro workers (1 GB RAM each) pull Reddit, RSS/Substack, Bluesky, and Hacker News without headless browsers, staying inside `GOMEMLIMIT=750MiB` with ETag/HTTP 304 caching, disk spooling, and OTA updates over gRPC.
-2. **Coordinate and filter (`manger-ampere`).** One ARM64 Ampere instance runs PostgreSQL 16 + `pgvector` as both database and task queue (`FOR UPDATE OF q SKIP LOCKED`), removing the need for Redis or Kafka. Phase 4 triage (Jev System One with Cloudflare Workers AI Clef fallback) scores relevance and drops stale/low-signal items.
-3. **Cluster and synthesize (`manger-ampere` + `evinous-core`).** Articles become 3,072-dimensional vectors (`gemini-embedding-2`) grouped by 3-tier non-transitive radial similarity (`>= 0.85` direct, `>= 0.77` + 2 entities, `>= 0.74` + 1 entity). Gemini Flash compresses threads (~70% fewer tokens) before Pro/Opus models assemble the final Quick Read and deep dossier. In the logged Entertainment benchmark (142 targets), **5,504 raw items** narrowed to **686 active 48h items** and **5 top dossiers** (`$0.03` Jev batch cost; `BGE-reranker` blocked `29/29` viral noise comments).
-4. **Serve as a fast web app (`evinous-intelligence-cards`, this repo).** Synthesized JSON runs render here on Cloudflare Pages with optional D1/KV persistence and `localStorage` fallback.
+- **510 Sources** — Cataloged targets across AI, Software, Startups, and Entertainment (X/Twitter `248`, Reddit `132`, RSS/Substack `99`, Bluesky `31`, plus Hacker News via Algolia).
+- **`scraper-micro ×4`** ([repo](https://github.com/criticalstrike18/scraper-micro)) — Four 1 GB RAM Go workers on OCI AMD Micro instances (`GOMEMLIMIT=750MiB`, zero headless browsers). They scrape **every** source type — Reddit, RSS/Substack, Bluesky, Hacker News, **and X** (via FxTwitter watermark checks and syndication timelines) — with HTTP 304 caching, disk spooling, and OTA updates over gRPC.
+- **`RouteX (X Edge)`** ([repo](https://github.com/criticalstrike18/evinous-core)) — Separate X service (`twitter-service` + `x_scraper` + `routex-agent`) backed by Android X cache reads, FxTwitter failover, and 48h live search for alternate X reads and enrichment follow-ups.
+- **`Dispatcher` & `PostgreSQL + pgvector`** ([repo](https://github.com/criticalstrike18/manger-ampere)) — Runs on one OCI Ampere A1 (ARM64) instance. PostgreSQL 16 + `pgvector` serves as both durable storage and task queue (`FOR UPDATE OF q SKIP LOCKED`), replacing Redis/Kafka. The dispatcher pushes crawl tasks and rate limits to workers over gRPC (`:50051`) and collects results.
+- **`Jev Triage`, `Embeddings` & `Clustering`** ([repo](https://github.com/criticalstrike18/manger-ampere)) — Scores relevance and drops stale items (with Cloudflare Workers AI Clef fallback), generates 3,072d vectors (`gemini-embedding-2`), and groups coverage using 3-tier non-transitive radial similarity (`>= 0.85` direct, `>= 0.77` + 2 entities, `>= 0.74` + 1 entity).
+- **`Enrichment`** ([repo](https://github.com/criticalstrike18/manger-ampere)) — Closes the cycle. Clusters passing the dual gate (`Heat >= 80`, `Interest >= 75`) trigger targeted follow-up searches on RouteX, Algolia, and Reddit, feeding newly discovered threads back into PostgreSQL.
+- **`Synthesis`** ([repo](https://github.com/criticalstrike18/manger-ampere)) — Gemini Flash compresses threads (~70% fewer tokens) before Pro/Opus models produce dual-mode JSON cards (Quick Read + deep dossier). In the logged Entertainment benchmark (142 targets), **5,504 raw items** narrowed to **686 active 48h items** and **5 top dossiers** (`$0.03` Jev batch; BGE-reranker blocked `29/29` viral noise comments).
+- **`Edge API & D1` + `Web Viewer`** *(this repo)* — Cloudflare Pages Functions proxy the live feed and store uploaded runs in D1/KV (with `localStorage` fallback).
 
 ### Repositories at a glance
 
 | Component | Repository | What it owns |
 | :--- | :--- | :--- |
-| Edge scraping fleet | [`criticalstrike18/scraper-micro`](https://github.com/criticalstrike18/scraper-micro) | Phase 1 zero-browser Go workers (1 GB RAM, gRPC streaming, disk spool, OTA) |
-| Orchestrator & AI engine | [`criticalstrike18/manger-ampere`](https://github.com/criticalstrike18/manger-ampere) | Phases 2–7: PostgreSQL queue, Jev triage, `pgvector` clustering, enrichment, synthesis |
+| Edge scraping fleet | [`criticalstrike18/scraper-micro`](https://github.com/criticalstrike18/scraper-micro) | Zero-browser Go workers (Reddit, RSS, Bluesky, HN & X), gRPC streaming, disk spool, OTA |
+| Orchestrator & AI engine | [`criticalstrike18/manger-ampere`](https://github.com/criticalstrike18/manger-ampere) | PostgreSQL queue, dispatcher, Jev triage, `pgvector` clustering, enrichment, synthesis |
 | Services, harness & benchmarks | [`criticalstrike18/evinous-core`](https://github.com/criticalstrike18/evinous-core) | `twitter-service`, `x_scraper`, `routex-agent`, monitor UI, source catalogs, anonymized benchmarks |
 | Web viewer *(this repo)* | [`criticalstrike18/evinous-intelligence-cards`](https://github.com/criticalstrike18/evinous-intelligence-cards) | React + Cloudflare Pages UI, edge API proxy, D1/KV run archive ([live](https://evinous-cards.pages.dev)) |
 
