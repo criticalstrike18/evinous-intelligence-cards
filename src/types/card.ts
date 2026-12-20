@@ -45,8 +45,8 @@ export interface Mode2DeepAnalyticalDossier {
   downstream_impact?: string;
   downstream_impact_assessment?: string;
   section_1_narrative_hook?: string;
-  section_2_industry_calculus?: string;
-  section_3_ground_floor_sentiment?: string;
+  section_2_industry_calculus?: string[] | string;
+  section_3_ground_floor_sentiment?: string[] | string;
   section_4_bottom_line?: string[] | string;
   section_4_signals_to_watch?: (SignalToWatchItem | string)[];
   full_narrative_essay?: string;

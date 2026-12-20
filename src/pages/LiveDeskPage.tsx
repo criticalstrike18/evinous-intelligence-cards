@@ -12,28 +12,30 @@ import {
   getCardTakeaways,
   sanitizeCards,
 } from '../lib/database';
-import { seedCards } from '../data/seed_cards';
-import type { IntelligenceCard } from '../types/card';
+import { archivedRuns, LAST_ARCHIVED_CYCLE_DATE } from '../data/archived_runs';
+import type { IntelligenceCard, RunRecord } from '../types/card';
 import { Search, X, Sparkles, FilterX, AlertCircle } from 'lucide-react';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 
 interface LiveDeskPageProps {
+  runs: RunRecord[];
   onLiveCountChange?: (count: number) => void;
   onLiveStatusChange?: (connected: boolean) => void;
 }
 
 export const LiveDeskPage: React.FC<LiveDeskPageProps> = ({
+  runs,
   onLiveCountChange,
   onLiveStatusChange,
 }) => {
-  const [allCards, setAllCards] = useState<IntelligenceCard[]>([]);
-  const [activeCycle, setActiveCycle] = useState<string>(getCurrentISTCycleKey());
+  const [liveCards, setLiveCards] = useState<IntelligenceCard[]>([]);
+  const [activeCycle, setActiveCycle] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [isLiveConnected, setIsLiveConnected] = useState(true);
+  const [isLiveConnected, setIsLiveConnected] = useState(false);
   const [lastFetchedAt, setLastFetchedAt] = useState<Date | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -58,6 +60,27 @@ export const LiveDeskPage: React.FC<LiveDeskPageProps> = ({
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
   }, []);
 
+  // Build archived cards using each run's real historical timestamp (no fake today/yesterday dates)
+  const archivedCards = useMemo(() => {
+    const sourceRuns = runs.length > 0 ? runs : archivedRuns;
+    const flattened: IntelligenceCard[] = [];
+    sourceRuns.forEach((run) => {
+      sanitizeCards(run.cards || []).forEach((card, idx) => {
+        const ts = card.synthesized_at || card.created_at || run.uploaded_at;
+        flattened.push({
+          ...card,
+          card_id: card.card_id || `${run.id}-${card.story_id || idx}`,
+          rank: card.rank ?? idx + 1,
+          synthesized_at: ts,
+          created_at: ts,
+        });
+      });
+    });
+    return flattened;
+  }, [runs]);
+
+  const allCards = isLiveConnected ? liveCards : archivedCards;
+
   // Fetch cards from Manager Ampere preview API
   const loadPreviewCards = useCallback(async (isManualRefresh = false) => {
     if (isManualRefresh) setIsRefreshing(true);
@@ -68,43 +91,17 @@ export const LiveDeskPage: React.FC<LiveDeskPageProps> = ({
       const resp = await fetchAmperePreviewCards({ limit: 200 });
 
       if (resp.success && resp.cards.length > 0) {
-        setAllCards(resp.cards);
+        setLiveCards(resp.cards);
         setIsLiveConnected(true);
         setLastFetchedAt(new Date());
         onLiveCountChange?.(resp.cards.length);
         onLiveStatusChange?.(true);
       } else {
-        // Fallback: If Ampere instance has no unpublished cards or is temporarily offline,
-        // use seed cards distributed across 7 PM IST cycles (today vs yesterday)
         setIsLiveConnected(false);
         setFetchError(
-          resp.error || 'No unpublished cards currently in SYNTHESIZED state from Manager Ampere'
+          resp.error || 'Production backend stopped'
         );
         onLiveStatusChange?.(false);
-
-        const currentCycle = getCurrentISTCycleKey();
-        const [y, m, d] = currentCycle.split('-').map(Number);
-        const yestDate = new Date(Date.UTC(y, m - 1, d - 1));
-
-        // Distribute seed cards across Today and Yesterday cycles
-        const fallback = sanitizeCards(seedCards).map((card, idx) => {
-          // Half for today's cycle (after 7 PM yesterday or before 7 PM today)
-          // Half for yesterday's cycle
-          const isTodayCycle = idx % 2 === 0;
-          const assignedTimestamp = isTodayCycle
-            ? new Date(Date.UTC(y, m - 1, d, 8, 30, 0)).toISOString() // 8:30 AM UTC = 2:00 PM IST (same day)
-            : new Date(Date.UTC(yestDate.getUTCFullYear(), yestDate.getUTCMonth(), yestDate.getUTCDate(), 5, 0, 0)).toISOString();
-
-          return {
-            ...card,
-            rank: idx + 1,
-            synthesized_at: assignedTimestamp,
-            created_at: assignedTimestamp,
-          };
-        });
-
-        setAllCards(fallback);
-        onLiveCountChange?.(fallback.length);
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -116,6 +113,12 @@ export const LiveDeskPage: React.FC<LiveDeskPageProps> = ({
       setIsRefreshing(false);
     }
   }, [onLiveCountChange, onLiveStatusChange]);
+
+  useEffect(() => {
+    if (!isLiveConnected) {
+      onLiveCountChange?.(archivedCards.length);
+    }
+  }, [isLiveConnected, archivedCards.length, onLiveCountChange]);
 
   useEffect(() => {
     loadPreviewCards();
@@ -138,12 +141,14 @@ export const LiveDeskPage: React.FC<LiveDeskPageProps> = ({
 
     const sortedCycles = Object.keys(groups).sort((a, b) => b.localeCompare(a));
 
-    // Ensure current cycle is always in the list even if 0 cards yet
-    const currentKey = getCurrentISTCycleKey();
-    if (!sortedCycles.includes(currentKey)) {
-      sortedCycles.unshift(currentKey);
-      counts[currentKey] = counts[currentKey] || 0;
-      groups[currentKey] = groups[currentKey] || [];
+    // Only inject today's empty cycle when actually connected to a live backend
+    if (isLiveConnected) {
+      const currentKey = getCurrentISTCycleKey();
+      if (!sortedCycles.includes(currentKey)) {
+        sortedCycles.unshift(currentKey);
+        counts[currentKey] = counts[currentKey] || 0;
+        groups[currentKey] = groups[currentKey] || [];
+      }
     }
 
     return {
@@ -151,7 +156,7 @@ export const LiveDeskPage: React.FC<LiveDeskPageProps> = ({
       availableCycles: sortedCycles,
       cycleCounts: counts,
     };
-  }, [allCards]);
+  }, [allCards, isLiveConnected]);
 
   // Set active cycle if current active is invalid
   useEffect(() => {
@@ -261,7 +266,7 @@ export const LiveDeskPage: React.FC<LiveDeskPageProps> = ({
           <div className="flex items-center gap-2.5 min-w-0">
             <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
             <span className="truncate">
-              <strong>Preview Notice:</strong> Manager Ampere preview endpoint ({import.meta.env.VITE_AMPERE_API_URL || '/api/v1'}) is not reachable. Showing fallback synthesis cards organized by 7 PM IST cycle.
+              <strong>Archived Snapshot:</strong> Production backend stopped after {LAST_ARCHIVED_CYCLE_DATE}. Showing all archived synthesis cycles at their original 7 PM IST dates.
             </span>
           </div>
           <Button
@@ -410,7 +415,7 @@ export const LiveDeskPage: React.FC<LiveDeskPageProps> = ({
           </div>
           <h3 className="font-semibold text-foreground text-base">No intelligence cards produced for this cycle</h3>
           <p className="text-xs text-muted-foreground max-w-sm">
-            Cards synthesized between yesterday 7:00 PM IST and today 7:00 PM IST will automatically appear here ranked by cultural heat score.
+            No cards match the active filters for this 7:00 PM IST cycle window.
           </p>
           <Button
             variant="outline"

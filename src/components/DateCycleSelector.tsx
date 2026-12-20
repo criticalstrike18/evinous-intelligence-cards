@@ -87,7 +87,7 @@ export const DateCycleSelector: React.FC<DateCycleSelectorProps> = ({
                     : 'border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/10'
                 }`}
               >
-                {isLiveConnected ? 'Ampere Live' : 'Cached Feed'}
+                {isLiveConnected ? 'Ampere Live' : 'Archived Snapshot'}
               </Badge>
             </div>
 
@@ -179,12 +179,12 @@ export const DateCycleSelector: React.FC<DateCycleSelectorProps> = ({
                         <span className="text-xs truncate font-medium text-foreground">
                           {meta.displayDate}
                         </span>
-                        {meta.isToday && (
+                        {isLiveConnected && meta.isToday && (
                           <span className="text-[9px] uppercase font-mono px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                             Current Cycle
                           </span>
                         )}
-                        {meta.isYesterday && (
+                        {isLiveConnected && meta.isYesterday && (
                           <span className="text-[9px] uppercase font-mono px-1.5 py-0.2 rounded bg-muted text-muted-foreground border border-border/60">
                             Previous Cycle
                           </span>

@@ -6,7 +6,7 @@ Evinous is a distributed content intelligence system that tracks **510 cataloged
 
 > **Frontend only:** This repository is the **web viewer and edge API proxy** for Evinous. The scraping workers, orchestrator, AI pipeline, edge services, and benchmarks live in three companion repositories linked directly below.
 >
-> **Status:** The backend fleet is currently stopped. The live demo stays online using 5 static sample cards (stamped onto today's and yesterday's 7:00 PM IST cycle labels), `/api/runs` returns `[]` (no data accumulates), and the preview proxy returns `503`.
+> **Status:** The backend fleet stopped after **September 27, 2026**. The site runs as an archived showcase backed by Cloudflare D1 (7 historical synthesis runs, 34 cards across Sep 22–27, 2026) with matching offline fallback data, and the live preview proxy returns `503`.
 
 ---
 

@@ -286,10 +286,18 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
                         II. Industry Calculus & Business Mechanics
                       </h2>
                     </div>
-                    <div className="prose prose-neutral dark:prose-invert max-w-none">
-                      <p className="text-base sm:text-lg text-foreground/90 leading-relaxed font-serif whitespace-pre-line">
-                        {dossier.section_2_industry_calculus}
-                      </p>
+                    <div className="prose prose-neutral dark:prose-invert max-w-none space-y-3">
+                      {Array.isArray(dossier.section_2_industry_calculus) ? (
+                        dossier.section_2_industry_calculus.map((para, i) => (
+                          <p key={i} className="text-base sm:text-lg text-foreground/90 leading-relaxed font-serif whitespace-pre-line">
+                            {para}
+                          </p>
+                        ))
+                      ) : (
+                        <p className="text-base sm:text-lg text-foreground/90 leading-relaxed font-serif whitespace-pre-line">
+                          {dossier.section_2_industry_calculus}
+                        </p>
+                      )}
                     </div>
                   </section>
                 )}
@@ -303,10 +311,18 @@ export const DeepAnalysisModal: React.FC<DeepAnalysisModalProps> = ({
                         III. Ground-Floor Sentiment & Audience Pulse
                       </h2>
                     </div>
-                    <div className="prose prose-neutral dark:prose-invert max-w-none">
-                      <p className="text-base sm:text-lg text-foreground/90 leading-relaxed font-serif whitespace-pre-line">
-                        {dossier.section_3_ground_floor_sentiment}
-                      </p>
+                    <div className="prose prose-neutral dark:prose-invert max-w-none space-y-3">
+                      {Array.isArray(dossier.section_3_ground_floor_sentiment) ? (
+                        dossier.section_3_ground_floor_sentiment.map((para, i) => (
+                          <p key={i} className="text-base sm:text-lg text-foreground/90 leading-relaxed font-serif whitespace-pre-line">
+                            {para}
+                          </p>
+                        ))
+                      ) : (
+                        <p className="text-base sm:text-lg text-foreground/90 leading-relaxed font-serif whitespace-pre-line">
+                          {dossier.section_3_ground_floor_sentiment}
+                        </p>
+                      )}
                     </div>
                   </section>
                 )}

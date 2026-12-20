@@ -13,7 +13,7 @@ import {
   sortRunsLatestFirst,
 } from './lib/database';
 import type { RunRecord } from './types/card';
-import { seedCards } from './data/seed_cards';
+import { archivedRuns } from './data/archived_runs';
 
 export default function App() {
   const { theme, toggleTheme } = useTheme();
@@ -21,43 +21,48 @@ export default function App() {
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [liveCardCount, setLiveCardCount] = useState<number>(0);
-  const [isLiveConnected, setIsLiveConnected] = useState<boolean>(true);
+  const [isLiveConnected, setIsLiveConnected] = useState<boolean>(false);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
 
-  // Load runs on mount or initialize seed run
+  // Load runs on mount or initialize archived production runs
   useEffect(() => {
     async function loadData() {
       setIsLoading(true);
       try {
         const loaded = await fetchAllRuns();
-        if (loaded && loaded.length > 0) {
-          const sorted = sortRunsLatestFirst(loaded);
-          setRuns(sorted);
-          setActiveRunId(sorted[0].id);
-        } else {
-          // Pre-seed with dual_mode_intelligence_cards.json
-          const sanitized = sanitizeCards(seedCards);
+        const fallbackArchived = archivedRuns.map((run) => {
+          const sanitized = sanitizeCards(run.cards || []);
           const categoriesSet = new Set<string>();
           sanitized.forEach((c) => {
             if (c.category) categoriesSet.add(c.category);
           });
-          const seedRun: RunRecord = {
-            id: 'run_baseline_seed_test_1',
-            run_name: 'Baseline Seed Run (dual_mode_intelligence_cards.json)',
-            uploaded_at: new Date('2026-09-22T12:00:00Z').toISOString(),
-            card_count: sanitized.length,
-            categories: Array.from(categoriesSet),
+          return {
+            ...run,
             cards: sanitized,
-            source_filename: 'dual_mode_intelligence_cards.json',
-            notes: 'Initial test synthesis cards with dual-mode quick read and analytical dossiers',
-            labels: ['v1.0', 'baseline'],
+            categories: Array.from(categoriesSet),
           };
-          await saveRun(seedRun);
-          setRuns([seedRun]);
-          setActiveRunId(seedRun.id);
+        });
+
+        if (loaded && loaded.length > 0) {
+          // If browser localStorage only had the old 1-run baseline, include the full archived set
+          const existingIds = new Set(loaded.map((r) => r.id));
+          const merged =
+            loaded.length === 1 && loaded[0].id === 'run_baseline_seed_test_1'
+              ? [...loaded, ...fallbackArchived.filter((r) => !existingIds.has(r.id))]
+              : loaded;
+          const sorted = sortRunsLatestFirst(merged);
+          setRuns(sorted);
+          setActiveRunId(sorted[0].id);
+        } else {
+          const sorted = sortRunsLatestFirst(fallbackArchived);
+          setRuns(sorted);
+          setActiveRunId(sorted[0].id);
         }
       } catch (err) {
         console.error('Error initializing data:', err);
+        const sorted = sortRunsLatestFirst(archivedRuns);
+        setRuns(sorted);
+        setActiveRunId(sorted[0]?.id || null);
       } finally {
         setIsLoading(false);
       }
@@ -98,6 +103,7 @@ export default function App() {
           path="/"
           element={
             <LiveDeskPage
+              runs={runs}
               onLiveCountChange={setLiveCardCount}
               onLiveStatusChange={setIsLiveConnected}
             />

@@ -58,8 +58,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }`
               }
             >
-              <Radio className="w-3.5 h-3.5 text-emerald-500" />
-              <span>Live Desk</span>
+              <Radio className={`w-3.5 h-3.5 ${isLiveConnected ? 'text-emerald-500' : 'text-amber-500'}`} />
+              <span>{isLiveConnected ? 'Live Desk' : 'Cycle Desk'}</span>
               {liveCardCount > 0 && (
                 <span className="hidden sm:inline font-mono text-[10px] tabular-nums px-1.5 py-0.2 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
                   {liveCardCount}
@@ -92,15 +92,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           {!isRunsRoute ? (
             <div
               className="hidden sm:inline-flex items-center gap-2 px-2.5 py-1 rounded-full border border-border/60 bg-muted/30 text-xs font-mono"
-              title="Connected to Live Manager-Ampere Preview Engine"
+              title={isLiveConnected ? 'Connected to Live Manager-Ampere Preview Engine' : 'Archived snapshot — production backend stopped after Sep 27, 2026'}
             >
-              <span className="relative flex h-2 w-2">
-                <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-60 ${isLiveConnected ? 'bg-emerald-400' : 'bg-amber-400'}`} />
-                <span className={`relative inline-flex rounded-full h-2 w-2 ${isLiveConnected ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+              <span className={`inline-flex rounded-full h-2 w-2 ${isLiveConnected ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+              <span className="text-muted-foreground text-[11px] tracking-tight">
+                {isLiveConnected ? 'AMPERE //' : 'ARCHIVE //'}
               </span>
-              <span className="text-muted-foreground text-[11px] tracking-tight">AMPERE //</span>
               <span className="font-medium text-foreground text-[11px]">
-                {isLiveConnected ? 'LIVE FEED' : 'OFFLINE'}
+                {isLiveConnected ? 'LIVE FEED' : 'SEP 2026'}
               </span>
             </div>
           ) : (
@@ -108,10 +107,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="hidden sm:inline-flex items-center gap-2 px-2.5 py-1 rounded-full border border-border/60 bg-muted/30 text-xs font-mono"
               title="Connected to Cloudflare D1 Edge SQLite Database"
             >
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary/40" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
-              </span>
+              <span className="inline-flex rounded-full h-2 w-2 bg-primary" />
               <span className="text-muted-foreground text-[11px] tracking-tight">D1 INDEX //</span>
               <span className="font-medium text-foreground text-[11px]">
                 {runCount} {runCount === 1 ? 'RUN' : 'RUNS'}
