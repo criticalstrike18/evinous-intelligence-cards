@@ -214,31 +214,14 @@ export function sanitizeCards(rawCards: readonly unknown[] | unknown[]): Intelli
 }
 
 /**
- * Sorts runs latest-first, prioritizing run numbers (e.g., Run 11 > Run 10)
- * and sub-sorting by uploaded_at timestamp descending.
+ * Sorts runs strictly latest-first by uploaded_at timestamp descending.
  */
 export function sortRunsLatestFirst(runs: RunRecord[]): RunRecord[] {
   return [...runs].sort((a, b) => {
-    const extractRunNum = (r: RunRecord) => {
-      const matchName = r.run_name?.match(/Run\s*(\d+)/i);
-      if (matchName) return parseInt(matchName[1], 10);
-      const matchId = r.id?.match(/run_(\d+)/i);
-      if (matchId) return parseInt(matchId[1], 10);
-      return null;
-    };
-
-    const numA = extractRunNum(a);
-    const numB = extractRunNum(b);
-
-    // Higher run number comes first
-    if (numA !== null && numB !== null && numA !== numB) {
-      return numB - numA;
-    }
-
-    // Fallback to uploaded_at timestamp descending
     const timeA = new Date(a.uploaded_at).getTime() || 0;
     const timeB = new Date(b.uploaded_at).getTime() || 0;
-    return timeB - timeA;
+    if (timeA !== timeB) return timeB - timeA;
+    return (b.id || '').localeCompare(a.id || '');
   });
 }
 

@@ -12,7 +12,7 @@ import {
   getCardTakeaways,
   sanitizeCards,
 } from '../lib/database';
-import { archivedRuns, LAST_ARCHIVED_CYCLE_DATE } from '../data/archived_runs';
+import { archivedRuns, LAST_ARCHIVED_CYCLE_DATE, LIVE_RECENT_RUN_LIMIT } from '../data/archived_runs';
 import type { IntelligenceCard, RunRecord } from '../types/card';
 import { Search, X, Sparkles, FilterX, AlertCircle } from 'lucide-react';
 import { Card } from '../components/ui/card';
@@ -62,7 +62,7 @@ export const LiveDeskPage: React.FC<LiveDeskPageProps> = ({
 
   // Build archived cards using each run's real historical timestamp (no fake today/yesterday dates)
   const archivedCards = useMemo(() => {
-    const sourceRuns = runs.length > 0 ? runs : archivedRuns;
+    const sourceRuns = runs.length > 0 ? runs : archivedRuns.slice(0, LIVE_RECENT_RUN_LIMIT);
     const flattened: IntelligenceCard[] = [];
     sourceRuns.forEach((run) => {
       sanitizeCards(run.cards || []).forEach((card, idx) => {
@@ -266,7 +266,7 @@ export const LiveDeskPage: React.FC<LiveDeskPageProps> = ({
           <div className="flex items-center gap-2.5 min-w-0">
             <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
             <span className="truncate">
-              <strong>Archived Snapshot:</strong> Production backend stopped after {LAST_ARCHIVED_CYCLE_DATE}. Showing all archived synthesis cycles at their original 7 PM IST dates.
+              <strong>Archived Snapshot:</strong> Production backend stopped after {LAST_ARCHIVED_CYCLE_DATE}. Showing the latest {LIVE_RECENT_RUN_LIMIT} runs here; earlier runs from Run 1 onward are in Runs Archive.
             </span>
           </div>
           <Button

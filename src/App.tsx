@@ -13,7 +13,7 @@ import {
   sortRunsLatestFirst,
 } from './lib/database';
 import type { RunRecord } from './types/card';
-import { archivedRuns } from './data/archived_runs';
+import { archivedRuns, LIVE_RECENT_RUN_LIMIT } from './data/archived_runs';
 
 export default function App() {
   const { theme, toggleTheme } = useTheme();
@@ -52,17 +52,20 @@ export default function App() {
               : loaded;
           const sorted = sortRunsLatestFirst(merged);
           setRuns(sorted);
-          setActiveRunId(sorted[0].id);
+          const initialArchive = sorted.slice(LIVE_RECENT_RUN_LIMIT);
+          setActiveRunId(initialArchive[0]?.id || sorted[0]?.id || null);
         } else {
           const sorted = sortRunsLatestFirst(fallbackArchived);
           setRuns(sorted);
-          setActiveRunId(sorted[0].id);
+          const initialArchive = sorted.slice(LIVE_RECENT_RUN_LIMIT);
+          setActiveRunId(initialArchive[0]?.id || sorted[0]?.id || null);
         }
       } catch (err) {
         console.error('Error initializing data:', err);
         const sorted = sortRunsLatestFirst(archivedRuns);
         setRuns(sorted);
-        setActiveRunId(sorted[0]?.id || null);
+        const initialArchive = sorted.slice(LIVE_RECENT_RUN_LIMIT);
+        setActiveRunId(initialArchive[0]?.id || sorted[0]?.id || null);
       } finally {
         setIsLoading(false);
       }
@@ -85,6 +88,10 @@ export default function App() {
     );
   };
 
+  // Split strictly: latest 5 runs in Cycle Desk (/), all earlier runs from Run 1 onward in Runs Archive (/runs)
+  const liveDeskRuns = runs.slice(0, LIVE_RECENT_RUN_LIMIT);
+  const archiveRuns = runs.slice(LIVE_RECENT_RUN_LIMIT);
+
   return (
     <div className="min-h-screen bg-background text-foreground transition-colors flex flex-col font-sans selection:bg-primary/20">
       {/* Top Navbar with Route Navigation Tabs & Live Status */}
@@ -92,18 +99,18 @@ export default function App() {
         theme={theme}
         toggleTheme={toggleTheme}
         onOpenUpload={() => setIsUploadOpen(true)}
-        runCount={runs.length}
+        runCount={archiveRuns.length}
         liveCardCount={liveCardCount}
         isLiveConnected={isLiveConnected}
       />
 
-      {/* Primary Routes: / (Live Daily Desk) vs /runs (Historical Archive) */}
+      {/* Primary Routes: / (Latest 5 Runs / Live Desk) vs /runs (Earlier Archive) */}
       <Routes>
         <Route
           path="/"
           element={
             <LiveDeskPage
-              runs={runs}
+              runs={liveDeskRuns}
               onLiveCountChange={setLiveCardCount}
               onLiveStatusChange={setIsLiveConnected}
             />
@@ -113,8 +120,8 @@ export default function App() {
           path="/runs"
           element={
             <RunsArchivePage
-              runs={runs}
-              activeRunId={activeRunId}
+              runs={archiveRuns}
+              activeRunId={archiveRuns.some((r) => r.id === activeRunId) ? activeRunId : (archiveRuns[0]?.id || null)}
               onSelectRun={setActiveRunId}
               onUpdateLabels={handleUpdateLabels}
               isLoading={isLoading}
